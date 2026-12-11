@@ -1,0 +1,451 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { isDemoMode, MEDIA_BUCKET } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/admin/auth";
+import { draftSchema, publishGaps } from "@/lib/validation";
+import { slugify } from "@/lib/format";
+import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
+
+export type ActionResult = { ok?: boolean; error?: string; id?: string };
+
+const DEMO_ERR: ActionResult = { error: "Demo mode: connect Supabase to save changes." };
+
+function refresh() {
+  revalidatePath("/", "layout");
+}
+
+// ───────── Auth ─────────
+
+export async function login(_: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  if (isDemoMode) redirect("/admin");
+  const email = String(fd.get("email") ?? "").trim();
+  const password = String(fd.get("password") ?? "");
+  if (!email || !password) return { error: "Enter email and password." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: "Invalid email or password." };
+  const { data: ok } = await supabase.rpc("is_admin");
+  if (!ok) {
+    await supabase.auth.signOut();
+    return { error: "This account is not an administrator." };
+  }
+  redirect("/admin");
+}
+
+export async function logout() {
+  if (!isDemoMode) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
+  redirect("/admin/login");
+}
+
+// ───────── Property form parsing ─────────
+
+const s = (fd: FormData, k: string) => {
+  const v = fd.get(k);
+  if (v == null) return null;
+  const t = String(v).trim();
+  return t === "" ? null : t;
+};
+const n = (fd: FormData, k: string) => {
+  const v = s(fd, k);
+  if (v == null) return null;
+  const num = Number(v.replace(/,/g, ""));
+  return Number.isFinite(num) ? num : null;
+};
+const i = (fd: FormData, k: string) => {
+  const v = n(fd, k);
+  return v == null ? null : Math.round(v);
+};
+const b = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
+const tri = (fd: FormData, k: string) => {
+  const v = s(fd, k);
+  return v === "yes" ? true : v === "no" ? false : null;
+};
+
+function parseLandmarks(fd: FormData): Landmark[] {
+  const names = fd.getAll("landmark_name").map(String);
+  const dists = fd.getAll("landmark_distance").map(String);
+  return names
+    .map((name, idx) => ({ name: name.trim(), distance: (dists[idx] ?? "").trim() || undefined }))
+    .filter((l) => l.name)
+    .slice(0, 12);
+}
+
+function parseProperty(fd: FormData) {
+  return {
+    title: s(fd, "title") ?? "",
+    title_hi: s(fd, "title_hi"),
+    category: s(fd, "category"),
+    deal_type: s(fd, "deal_type"),
+    sub_type: s(fd, "sub_type"),
+    description: s(fd, "description"),
+    description_hi: s(fd, "description_hi"),
+    status: (s(fd, "status") ?? "available") as ListingStatus,
+
+    price: n(fd, "price"),
+    monthly_rent: n(fd, "monthly_rent"),
+    security_deposit: n(fd, "security_deposit"),
+    maintenance: n(fd, "maintenance"),
+    price_negotiable: b(fd, "price_negotiable"),
+    price_on_request: b(fd, "price_on_request"),
+
+    carpet_area: n(fd, "carpet_area"),
+    built_up_area: n(fd, "built_up_area"),
+    super_built_up_area: n(fd, "super_built_up_area"),
+    plot_area: n(fd, "plot_area"),
+    area_unit: s(fd, "area_unit") ?? "sqft",
+
+    bhk: i(fd, "bhk"),
+    bathrooms: i(fd, "bathrooms"),
+    balconies: i(fd, "balconies"),
+    floor_no: i(fd, "floor_no"),
+    total_floors: i(fd, "total_floors"),
+    facing: s(fd, "facing"),
+    furnishing: s(fd, "furnishing"),
+    covered_parking: i(fd, "covered_parking"),
+    open_parking: i(fd, "open_parking"),
+    property_age: s(fd, "property_age"),
+    possession: s(fd, "possession"),
+    available_from: s(fd, "available_from"),
+    amenities: fd.getAll("amenities").map(String).slice(0, 40),
+    washrooms: i(fd, "washrooms"),
+    frontage_ft: n(fd, "frontage_ft"),
+
+    zoning: s(fd, "zoning"),
+    road_width_ft: n(fd, "road_width_ft"),
+    boundary_wall: tri(fd, "boundary_wall"),
+    corner_plot: tri(fd, "corner_plot"),
+    water_source: s(fd, "water_source"),
+    electricity: tri(fd, "electricity"),
+    soil_notes: s(fd, "soil_notes"),
+
+    ownership: s(fd, "ownership"),
+    rera_no: s(fd, "rera_no"),
+    oc_cc_status: s(fd, "oc_cc_status"),
+    clear_title: tri(fd, "clear_title"),
+
+    city: s(fd, "city"),
+    locality: s(fd, "locality"),
+    address: s(fd, "address"),
+    pincode: s(fd, "pincode"),
+    latitude: n(fd, "latitude"),
+    longitude: n(fd, "longitude"),
+    show_exact_location: b(fd, "show_exact_location"),
+    landmarks: parseLandmarks(fd),
+
+    video_url: s(fd, "video_url"),
+  };
+}
+
+type Supa = Awaited<ReturnType<typeof createClient>>;
+
+async function uniqueSlug(supabase: Supa, title: string, city: string | null, ignoreId?: string) {
+  const base = slugify([title, city].filter(Boolean).join(" ")) || "property";
+  let slug = base;
+  for (let k = 2; k < 50; k++) {
+    let q = supabase.from("properties").select("id").eq("slug", slug);
+    if (ignoreId) q = q.neq("id", ignoreId);
+    const { data } = await q.maybeSingle();
+    if (!data) return slug;
+    slug = `${base}-${k}`;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+export async function saveProperty(_: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+
+  const id = s(fd, "id");
+  const data = parseProperty(fd);
+  const check = draftSchema.safeParse(data);
+  if (!check.success) return { error: check.error.issues.map((x) => x.message).join(", ") };
+
+  // Keep only the price fields relevant to the deal type
+  if (data.deal_type === "sale") {
+    data.monthly_rent = null;
+    data.security_deposit = null;
+  } else {
+    data.price = null;
+  }
+
+  const priv = { survey_no: s(fd, "survey_no"), private_notes: s(fd, "private_notes") };
+  const supabase = await createClient();
+
+  if (id) {
+    // If the listing is live, it must still meet the publish minimums.
+    const { data: current } = await supabase
+      .from("properties")
+      .select("is_published, property_images(id)")
+      .eq("id", id)
+      .single();
+    if (current?.is_published) {
+      const gaps = publishGaps(data as never, current.property_images?.length ?? 0);
+      if (gaps.length)
+        return { error: `This listing is live, so it still needs: ${gaps.join(", ")}. Hide it first to save without these.` };
+    }
+    const { error } = await supabase.from("properties").update(data).eq("id", id);
+    if (error) return { error: error.message };
+    const { error: privErr } = await supabase.from("property_private").upsert({ property_id: id, ...priv });
+    if (privErr) return { error: privErr.message };
+    refresh();
+    return { ok: true, id };
+  }
+
+  const slug = await uniqueSlug(supabase, data.title, data.city);
+  const { data: created, error } = await supabase
+    .from("properties")
+    .insert({ ...data, slug, is_published: false })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not create property." };
+  if (priv.survey_no || priv.private_notes) {
+    await supabase.from("property_private").insert({ property_id: created.id, ...priv });
+  }
+  refresh();
+  redirect(`/admin/properties/${created.id}?created=1`);
+}
+
+// ───────── Quick toggles ─────────
+
+export async function setPublished(id: string, publish: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  if (publish) {
+    const { data: p } = await supabase.from("properties").select("*, property_images(id)").eq("id", id).single();
+    if (!p) return { error: "Property not found." };
+    const gaps = publishGaps(p, p.property_images?.length ?? 0);
+    if (gaps.length) return { error: `Add before publishing: ${gaps.join(", ")}.` };
+  }
+  const { error } = await supabase.from("properties").update({ is_published: publish }).eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function setFeatured(id: string, featured: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("properties").update({ is_featured: featured }).eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function setStatus(id: string, status: ListingStatus): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("properties").update({ status }).eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function setDisplayOrder(id: string, order: number): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("properties")
+    .update({ display_order: Math.round(order) })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteProperty(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  // Remove every stored file for this listing (photos, floor plan, brochure live under "<id>/")
+  const { data: listed } = await supabase.storage.from(MEDIA_BUCKET).list(id, { limit: 1000 });
+  const files = (listed ?? []).map((f) => `${id}/${f.name}`);
+  if (files.length) await supabase.storage.from(MEDIA_BUCKET).remove(files);
+  const { error } = await supabase.from("properties").delete().eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function duplicateProperty(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("properties").select("*").eq("id", id).single();
+  if (!p) return { error: "Property not found." };
+  // Photos and documents are not copied: each listing owns its own files.
+  const copy = { ...p } as Record<string, unknown>;
+  for (const k of ["id", "slug", "created_at", "updated_at", "floor_plan_url", "brochure_url"]) delete copy[k];
+  const title = `${p.title} (copy)`;
+  const slug = await uniqueSlug(supabase, title, p.city);
+  const { data: created, error } = await supabase
+    .from("properties")
+    .insert({ ...copy, title, slug, is_published: false, is_featured: false })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not duplicate." };
+  refresh();
+  return { ok: true, id: created.id };
+}
+
+// ───────── Images (files are uploaded from the browser straight to Storage) ─────────
+
+export async function addImages(propertyId: string, items: { url: string; path: string }[]): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("property_images")
+    .select("sort_order, is_cover")
+    .eq("property_id", propertyId);
+  const start = Math.max(-1, ...(existing ?? []).map((x) => x.sort_order)) + 1;
+  const hasCover = (existing ?? []).some((x) => x.is_cover);
+  const rows = items.map((it, k) => ({
+    property_id: propertyId,
+    url: it.url,
+    storage_path: it.path,
+    sort_order: start + k,
+    is_cover: !hasCover && k === 0,
+  }));
+  const { error } = await supabase.from("property_images").insert(rows);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteImage(imageId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: img } = await supabase.from("property_images").select("*").eq("id", imageId).single();
+  if (!img) return { error: "Image not found." };
+  const { data: prop } = await supabase
+    .from("properties")
+    .select("is_published, property_images(id)")
+    .eq("id", img.property_id)
+    .single();
+  if (prop?.is_published && (prop.property_images?.length ?? 0) <= 1) {
+    return { error: "A live listing needs at least one photo. Hide the listing first, or add another photo." };
+  }
+  if (img.storage_path) await supabase.storage.from(MEDIA_BUCKET).remove([img.storage_path]);
+  await supabase.from("property_images").delete().eq("id", imageId);
+  if (img.is_cover) {
+    const { data: next } = await supabase
+      .from("property_images")
+      .select("id")
+      .eq("property_id", img.property_id)
+      .order("sort_order")
+      .limit(1)
+      .maybeSingle();
+    if (next) await supabase.from("property_images").update({ is_cover: true }).eq("id", next.id);
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function setCover(propertyId: string, imageId: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  await supabase.from("property_images").update({ is_cover: false }).eq("property_id", propertyId);
+  const { error } = await supabase.from("property_images").update({ is_cover: true }).eq("id", imageId);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function reorderImages(propertyId: string, orderedIds: string[]): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  await Promise.all(
+    orderedIds.map((imgId, idx) =>
+      supabase.from("property_images").update({ sort_order: idx }).eq("id", imgId).eq("property_id", propertyId),
+    ),
+  );
+  refresh();
+  return { ok: true };
+}
+
+/** Save the URL of an uploaded floor plan / brochure, or clear it (also deleting the stored file). */
+export async function setDocument(
+  propertyId: string,
+  field: "floor_plan_url" | "brochure_url",
+  upload: { url: string; path: string } | null,
+): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: current } = await supabase.from("properties").select(field).eq("id", propertyId).single();
+  const oldUrl = (current as Record<string, string | null> | null)?.[field];
+  const marker = `/${MEDIA_BUCKET}/`;
+  if (oldUrl && oldUrl.includes(marker)) {
+    await supabase.storage.from(MEDIA_BUCKET).remove([decodeURIComponent(oldUrl.split(marker)[1])]);
+  }
+  const { error } = await supabase
+    .from("properties")
+    .update({ [field]: upload?.url ?? null })
+    .eq("id", propertyId);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+// ───────── Enquiries ─────────
+
+export async function setEnquiryStatus(id: string, status: EnquiryStatus): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("enquiries").update({ status }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+export async function deleteEnquiry(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("enquiries").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+// ───────── Settings ─────────
+
+export async function saveSettings(_: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const brand = s(fd, "brand_name");
+  if (!brand) return { error: "Brand name is required." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({
+      brand_name: brand,
+      tagline: s(fd, "tagline"),
+      tagline_hi: s(fd, "tagline_hi"),
+      phone: s(fd, "phone"),
+      whatsapp: s(fd, "whatsapp"),
+      email: s(fd, "email"),
+      office_address: s(fd, "office_address"),
+      about: s(fd, "about"),
+      about_hi: s(fd, "about_hi"),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}

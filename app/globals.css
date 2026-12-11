@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0f1b2d;          /* deep navy */
+  --color-ink-soft: #1d2b42;
+  --color-slate: #5b6576;
+  --color-mist: #eef0f3;
+  --color-paper: #faf8f4;        /* warm off-white */
+  --color-line: #e5e1d8;
+  --color-gold: #b08d57;         /* warm brass accent */
+  --color-gold-soft: #f4ecdf;
+  --color-success: #2f7a55;
+  --color-danger: #b4443a;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
+  --font-deva: var(--font-noto-deva), var(--font-inter), sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 8px 24px -12px rgb(15 27 45 / 0.18);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang="hi"] body { font-family: var(--font-deva); }
+
+.font-display { font-family: var(--font-serif); letter-spacing: -0.01em; }
+html[lang="hi"] .font-display { font-family: var(--font-deva); font-weight: 600; letter-spacing: 0; }
+
+@utility container-x { @apply mx-auto w-full max-w-7xl px-5 sm:px-8; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-ink text-white hover:bg-ink-soft; }
+@utility btn-gold { @apply btn bg-gold text-white hover:brightness-95; }
+@utility btn-outline { @apply btn border border-line bg-white text-ink hover:border-ink; }
+@utility btn-ghost { @apply btn text-ink hover:bg-mist; }
+@utility input { @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate/70 outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/20; }
+@utility label { @apply mb-1.5 block text-xs font-medium tracking-wide text-slate uppercase; }
+@utility eyebrow { @apply text-xs font-semibold tracking-[0.2em] text-gold uppercase; }
+@utility card { @apply rounded-2xl border border-line bg-white shadow-[var(--shadow-card)]; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full bg-mist px-2.5 py-1 text-xs font-medium text-ink; }
+
+/* Devanagari breaks apart with wide tracking / uppercase */
+html[lang="hi"] .eyebrow, html[lang="hi"] .label { letter-spacing: 0; text-transform: none; }

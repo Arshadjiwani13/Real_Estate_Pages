@@ -1,0 +1,266 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, MapPin, Maximize2, Navigation } from "lucide-react";
+import { getDictionary } from "@/lib/i18n/server";
+import { getPublishedBySlug, getPublishedProperties, getSettings } from "@/lib/data";
+import { SITE_URL } from "@/lib/env";
+import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, sortedImages } from "@/lib/format";
+import { buildFacts, mapEmbed, youtubeEmbed } from "@/lib/facts";
+import { AMENITIES, optLabel, subTypeLabel } from "@/lib/options";
+import { Gallery } from "@/components/property/Gallery";
+import { EnquiryForm } from "@/components/property/EnquiryForm";
+import { ContactButtons } from "@/components/property/ContactButtons";
+import { ShareButton } from "@/components/property/ShareButton";
+import { PriceText, PropertyCard } from "@/components/property/PropertyCard";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const p = await getPublishedBySlug(slug);
+  if (!p) return { title: "Not found" };
+  const img = coverImage(p);
+  const where = [p.locality, p.city].filter(Boolean).join(", ");
+  const description = (p.description ?? "").slice(0, 160) || `${p.title}${where ? ` in ${where}` : ""}`;
+  return {
+    title: p.title,
+    description,
+    alternates: { canonical: `/properties/${p.slug}` },
+    openGraph: { title: p.title, description, images: img ? [{ url: img }] : undefined, type: "article" },
+  };
+}
+
+export default async function PropertyPage({ params }: Props) {
+  const { slug } = await params;
+  const [p, { t, locale }, s, all] = await Promise.all([getPublishedBySlug(slug), getDictionary(), getSettings(), getPublishedProperties()]);
+  if (!p) notFound();
+
+  const { title, description } = localized(p, locale);
+  const images = sortedImages(p);
+  const facts = buildFacts(p, t, locale);
+  const area = primaryArea(p);
+  const ppsf = pricePerSqft(p);
+  const map = mapEmbed(p);
+  const video = youtubeEmbed(p.video_url);
+  const url = `${SITE_URL}/properties/${p.slug}`;
+  const where = [p.locality, p.city].filter(Boolean).join(", ");
+  const similar = all
+    .filter((x) => x.id !== p.id && x.category === p.category && x.status === "available")
+    .slice(0, 3);
+  const price = mainPrice(p);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    name: p.title,
+    url,
+    image: images.map((i) => i.url),
+    description: p.description ?? undefined,
+    datePosted: p.created_at,
+    ...(price && !p.price_on_request
+      ? { offers: { "@type": "Offer", price, priceCurrency: "INR", availability: p.status === "available" ? "https://schema.org/InStock" : "https://schema.org/SoldOut" } }
+      : {}),
+    ...(where ? { contentLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: p.locality, addressRegion: p.city, addressCountry: "IN" } } } : {}),
+  };
+
+  return (
+    <article className="container-x py-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <Link href="/properties" className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate hover:text-ink">
+        <ArrowLeft className="h-4 w-4" /> {t.property.backToList}
+      </Link>
+
+      <Gallery images={images} title={title} photosLabel={t.property.photos(images.length)} />
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_380px]">
+        <div className="min-w-0">
+          {/* Title block */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="mb-3 flex flex-wrap gap-2">
+                <span className="chip bg-gold-soft">{t.deal[p.deal_type]}</span>
+                <span className="chip">{subTypeLabel(p.category, p.sub_type, locale) ?? t.category[p.category]}</span>
+                {p.status !== "available" && <span className="chip bg-danger text-white">{t.status[p.status]}</span>}
+              </div>
+              <h1 className="font-display text-3xl leading-tight sm:text-4xl">{title}</h1>
+              {where && (
+                <p className="mt-2 flex items-center gap-1.5 text-slate">
+                  <MapPin className="h-4 w-4 text-gold" />
+                  {p.show_exact_location && p.address ? `${p.address}, ${where}` : where}
+                </p>
+              )}
+            </div>
+            <ShareButton title={title} label={t.property.share} copiedLabel={t.property.copied} />
+          </div>
+
+          {/* Key facts strip */}
+          <div className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+            <div className="bg-white p-4">
+              <p className="label">{p.deal_type === "rent" ? t.deal.rent : t.deal.sale}</p>
+              <p className="font-display text-2xl"><PriceText p={p} t={t} locale={locale} /></p>
+              {p.price_negotiable && <p className="text-xs text-success">{t.property.negotiable}</p>}
+            </div>
+            {area != null && (
+              <div className="bg-white p-4">
+                <p className="label">{t.property.area}</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><Maximize2 className="h-4 w-4 text-gold" /> {formatArea(area, p.area_unit, locale)}</p>
+                {ppsf && <p className="text-xs text-slate">{formatINR(ppsf)} / sq ft</p>}
+              </div>
+            )}
+            {p.bhk != null && (
+              <div className="bg-white p-4">
+                <p className="label">{t.property.beds}</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><BedDouble className="h-4 w-4 text-gold" /> {p.bhk} BHK</p>
+              </div>
+            )}
+            {p.bathrooms != null && (
+              <div className="bg-white p-4">
+                <p className="label">{t.property.baths}</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><Bath className="h-4 w-4 text-gold" /> {p.bathrooms}</p>
+              </div>
+            )}
+          </div>
+
+          {(p.security_deposit || p.maintenance) && (
+            <div className="mt-4 flex flex-wrap gap-x-8 gap-y-1 text-sm text-slate">
+              {p.security_deposit ? <span>{t.property.deposit}: <b className="text-ink">{formatINR(p.security_deposit)}</b></span> : null}
+              {p.maintenance ? <span>{t.property.maintenance}: <b className="text-ink">{formatINR(p.maintenance)}</b> {t.property.perMonth}</span> : null}
+            </div>
+          )}
+
+          {description && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.description}</h2>
+              <div className="space-y-4 leading-relaxed text-ink/85">
+                {description.split(/\n{2,}/).map((para, i) => <p key={i} className="whitespace-pre-line">{para}</p>)}
+              </div>
+            </section>
+          )}
+
+          {facts.length > 0 && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.overview}</h2>
+              <dl className="grid overflow-hidden rounded-2xl border border-line bg-white sm:grid-cols-2">
+                {facts.map((f) => (
+                  <div key={f.label} className="flex justify-between gap-4 border-b border-line px-5 py-3.5 text-sm sm:[&:nth-last-child(-n+2)]:border-b-0 last:border-b-0">
+                    <dt className="text-slate">{f.label}</dt>
+                    <dd className="text-right font-medium">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {p.amenities.length > 0 && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.amenities}</h2>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {p.amenities.map((a) => (
+                  <li key={a} className="flex items-center gap-2 text-sm">
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-gold-soft"><Check className="h-3.5 w-3.5 text-gold" /></span>
+                    {optLabel(AMENITIES, a, locale)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {video && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.video}</h2>
+              <div className="aspect-video overflow-hidden rounded-2xl bg-mist">
+                <iframe src={video} title={t.property.video} className="h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
+              </div>
+            </section>
+          )}
+
+          {(map || p.landmarks.length > 0) && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.location}</h2>
+              {map && (
+                <div className="aspect-[16/9] overflow-hidden rounded-2xl border border-line bg-mist">
+                  <iframe src={map} title={t.property.location} className="h-full w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+                </div>
+              )}
+              {!p.show_exact_location && map && <p className="mt-2 text-xs text-slate">{t.property.approxLocation}</p>}
+              {p.landmarks.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="label">{t.property.nearby}</h3>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {p.landmarks.map((l) => (
+                      <li key={l.name} className="flex items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-sm">
+                        <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5 text-gold" /> {l.name}</span>
+                        {l.distance && <span className="text-slate">{l.distance}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          {(p.floor_plan_url || p.brochure_url) && (
+            <section className="mt-12">
+              <h2 className="font-display mb-4 text-2xl">{t.property.documents}</h2>
+              <div className="flex flex-wrap gap-3">
+                {p.floor_plan_url && (
+                  <a href={p.floor_plan_url} target="_blank" rel="noopener noreferrer" className="btn-outline"><FileImage className="h-4 w-4" /> {t.property.floorPlan}</a>
+                )}
+                {p.brochure_url && (
+                  <a href={p.brochure_url} target="_blank" rel="noopener noreferrer" className="btn-outline"><Download className="h-4 w-4" /> {t.property.brochure}</a>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Sticky enquiry card */}
+        <aside>
+          <div id="enquire" className="card sticky top-24 scroll-mt-24 p-6">
+            <h2 className="font-display text-xl">{t.enquiry.title}</h2>
+            <p className="mb-5 mt-1 text-sm text-slate">{t.enquiry.subtitle}</p>
+            <EnquiryForm
+              propertyId={p.id}
+              defaultMessage={t.enquiry.defaultMessage(title)}
+              labels={{
+                name: t.enquiry.name, phone: t.enquiry.phone, email: t.enquiry.email, message: t.enquiry.message,
+                submit: t.enquiry.submit, sending: t.enquiry.sending, success: t.enquiry.success, error: t.enquiry.error, privacy: t.enquiry.privacy,
+              }}
+            />
+            {(s.phone || s.whatsapp) && (
+              <>
+                <p className="my-4 text-center text-xs uppercase tracking-wider text-slate">{t.enquiry.or}</p>
+                <ContactButtons
+                  phone={s.phone}
+                  whatsapp={s.whatsapp}
+                  whatsappText={t.enquiry.whatsappText(p.title, url)}
+                  labels={{ whatsapp: t.enquiry.whatsapp, call: t.enquiry.call }}
+                />
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Mobile action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="font-display truncate text-lg leading-tight"><PriceText p={p} t={t} locale={locale} /></p>
+          <p className="truncate text-xs text-slate">{where}</p>
+        </div>
+        <a href="#enquire" className="btn-primary px-4">{t.enquiry.submit}</a>
+      </div>
+      <div className="h-16 lg:hidden" />
+
+      {similar.length > 0 && (
+        <section className="mt-20">
+          <h2 className="font-display mb-8 text-3xl">{t.property.similar}</h2>
+          <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+            {similar.map((x) => <PropertyCard key={x.id} p={x} t={t} locale={locale} />)}
+          </div>
+        </section>
+      )}
+    </article>
+  );
+}
