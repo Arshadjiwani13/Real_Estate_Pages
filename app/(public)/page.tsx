@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, Building2, FileCheck2, Home, KeyRound, LandPlot, Phone, Sprout, BadgeIndianRupee } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Building2, FileCheck2, Home, LandPlot, Phone, Send, Sprout, BadgeIndianRupee } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { getFeaturedProperties, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
 import { isDemoMode } from "@/lib/env";
@@ -14,7 +14,7 @@ import { WhatsAppIcon } from "@/components/property/ContactButtons";
 import { LogoMark } from "@/components/site/Logo";
 
 const CAT_ICON = { residential: Home, commercial: Building2, plot: LandPlot, agricultural: Sprout };
-const WHY_ICON = [KeyRound, FileCheck2, BadgeIndianRupee];
+const WHY_ICON = [Send, FileCheck2, BadgeIndianRupee];
 
 export default async function HomePage() {
   const [{ t, locale }, featured, all, s, rates] = await Promise.all([
@@ -25,10 +25,7 @@ export default async function HomePage() {
     getVisibleRates(),
   ]);
   const heroImgs = [...new Set(featured.map(coverImage).filter(Boolean) as string[])].slice(0, 3);
-  const counts = Object.fromEntries(CATEGORIES.map((c) => [c, all.filter((p) => p.category === c).length]));
   const catImg = Object.fromEntries(CATEGORIES.map((c) => [c, all.filter((p) => p.category === c).map(coverImage).find(Boolean) ?? null]));
-  const cities = new Set(all.map((p) => p.city).filter(Boolean)).size;
-  const types = CATEGORIES.filter((c) => counts[c] > 0).length;
   const wa = s.whatsapp ? waLink(s.whatsapp, t.wa.greeting(s.brand_name)) : null;
   const [lead, ...restFeatured] = featured;
 
@@ -39,14 +36,8 @@ export default async function HomePage() {
         <div className="container-x grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:pb-20 lg:pt-16">
           <div className="relative z-10">
             <p className="eyebrow rise mb-6 flex items-center gap-3"><span className="h-px w-10 bg-accent" />{t.hero.eyebrow}</p>
-            <h1 className="font-display rise text-[clamp(2.9rem,7.4vw,6.6rem)] leading-[0.95]" style={{ ["--d" as string]: "0.08s" }}>
-              {t.hero.titleLead}{" "}
-              <span className="relative inline-block italic text-accent">
-                {t.hero.titleAccent}
-                <svg viewBox="0 0 300 14" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3 w-full text-accent/40" aria-hidden="true">
-                  <path d="M2 9 C 70 1, 150 13, 298 5" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" />
-                </svg>
-              </span>
+            <h1 className="font-display rise text-[clamp(2.5rem,5.6vw,5rem)] leading-[1.02]" style={{ ["--d" as string]: "0.08s" }}>
+              {t.hero.titleLead} <span className="text-accent">{t.hero.titleAccent}</span>
             </h1>
             <p className="rise mt-7 max-w-lg text-lg leading-relaxed text-slate" style={{ ["--d" as string]: "0.16s" }}>{t.hero.sub}</p>
             <div className="rise mt-8 flex flex-wrap gap-3" style={{ ["--d" as string]: "0.24s" }}>
@@ -77,12 +68,6 @@ export default async function HomePage() {
             </div>
             <div className="absolute left-[6%] top-[10%] h-24 w-24 rounded-full bg-accent/90 sm:h-32 sm:w-32" />
             <div className="absolute left-[19%] top-[4%] h-10 w-10 rounded-full border-2 border-ink" />
-            {all.length > 0 && (
-              <div className="absolute left-[2%] top-[34%] rounded-2xl bg-white px-5 py-3.5 shadow-xl">
-                <p className="font-display text-3xl leading-none">{all.length}</p>
-                <p className="mt-1 text-xs text-slate">{t.home.stats.listings}</p>
-              </div>
-            )}
           </div>
         </div>
         <a href="#featured" className="container-x mb-6 hidden items-center gap-2 text-xs font-medium uppercase tracking-[0.2em] text-slate lg:flex">
@@ -156,7 +141,7 @@ export default async function HomePage() {
                     <h3 className="font-display text-3xl leading-tight">{t.category[c]}</h3>
                     <p className="mt-1 text-sm text-white/60">{t.categoryBlurb[c]}</p>
                     <p className="mt-4 flex items-center gap-1.5 text-sm font-medium">
-                      {t.listing.results(counts[c])} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                      {t.home.view} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
                     </p>
                   </div>
                 </Link>
@@ -166,27 +151,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Numbers */}
-      {all.length > 0 && (
-        <section className="border-b border-ink/10">
-          <div className="container-x grid grid-cols-3 divide-x divide-ink/10">
-            {[[all.length, t.home.stats.listings], [cities, t.home.stats.cities], [types, t.home.stats.types]].map(([n, label]) => (
-              <div key={label} className="reveal px-2 py-12 text-center sm:py-16">
-                <p className="font-display text-5xl text-accent sm:text-7xl">{n}</p>
-                <p className="mt-2 text-xs font-medium uppercase tracking-[0.18em] text-slate sm:text-sm">{label}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* How it works */}
       <section className="container-x py-20 lg:py-28">
         <h2 className="font-display reveal mb-14 max-w-3xl text-4xl sm:text-6xl">{t.home.howTitle}</h2>
         <ol className="grid gap-10 md:grid-cols-3">
           {t.home.how.map((h, i) => (
             <li key={h.title} className="reveal border-t-2 border-ink pt-6">
-              <span className="font-display text-6xl italic text-accent">{i + 1}</span>
+              <span className="font-display text-6xl text-accent">{i + 1}</span>
               <h3 className="mt-4 text-xl font-semibold">{h.title}</h3>
               <p className="mt-2 leading-relaxed text-slate">{h.body}</p>
             </li>

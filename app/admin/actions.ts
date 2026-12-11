@@ -9,7 +9,10 @@ import { draftSchema, publishGaps } from "@/lib/validation";
 import { slugify } from "@/lib/format";
 import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
 
-export type ActionResult = { ok?: boolean; error?: string; id?: string };
+export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
+
+const NEEDS_0003 = "One-time setup needed: run supabase/migrations/0003_rates_linkonly_broker.sql in the Supabase SQL Editor.";
+const missingColumn = (m: string) => /column|schema cache|does not exist/i.test(m);
 
 const DEMO_ERR: ActionResult = { error: "Demo mode: connect Supabase to save changes." };
 
@@ -239,6 +242,24 @@ export async function setFeatured(id: string, featured: boolean): Promise<Action
   return { ok: true };
 }
 
+/** Link-only: the listing stays reachable by its link but leaves every list, the sitemap and the public API. */
+export async function setUnlisted(id: string, unlisted: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const patch: { is_unlisted: boolean; slug?: string } = { is_unlisted: unlisted };
+  if (unlisted) {
+    // Give the link an unguessable ending the first time, so nobody can find it from the old public link.
+    const { data: p } = await supabase.from("properties").select("slug").eq("id", id).single();
+    if (!p) return { error: "Property not found." };
+    if (!/-x[a-z0-9]{7}$/.test(p.slug)) patch.slug = `${p.slug}-x${crypto.randomUUID().replace(/-/g, "").slice(0, 7)}`;
+  }
+  const { error } = await supabase.from("properties").update(patch).eq("id", id);
+  if (error) return { error: missingColumn(error.message) ? NEEDS_0003 : error.message };
+  refresh();
+  return { ok: true };
+}
+
 export async function setStatus(id: string, status: ListingStatus): Promise<ActionResult> {
   await requireAdmin();
   if (isDemoMode) return DEMO_ERR;
@@ -430,27 +451,29 @@ export async function saveSettings(_: ActionResult | undefined, fd: FormData): P
   const brand = s(fd, "brand_name");
   if (!brand) return { error: "Brand name is required." };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("site_settings")
-    .update({
-      brand_name: brand,
-      tagline: s(fd, "tagline"),
-      tagline_hi: s(fd, "tagline_hi"),
-      phone: s(fd, "phone"),
-      whatsapp: s(fd, "whatsapp"),
-      email: s(fd, "email"),
-      office_address: s(fd, "office_address"),
-      about: s(fd, "about"),
-      about_hi: s(fd, "about_hi"),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", 1);
+  const base = {
+    brand_name: brand,
+    tagline: s(fd, "tagline"),
+    tagline_hi: s(fd, "tagline_hi"),
+    phone: s(fd, "phone"),
+    whatsapp: s(fd, "whatsapp"),
+    email: s(fd, "email"),
+    office_address: s(fd, "office_address"),
+    about: s(fd, "about"),
+    about_hi: s(fd, "about_hi"),
+    updated_at: new Date().toISOString(),
+  };
+  const days = Math.max(0, Math.min(3650, i(fd, "hide_closed_after_days") ?? 30));
+  let { error } = await supabase.from("site_settings").update({ ...base, hide_closed_after_days: days }).eq("id", 1);
+  let message: string | undefined;
+  if (error && missingColumn(error.message)) {
+    ({ error } = await supabase.from("site_settings").update(base).eq("id", 1));
+    message = "Saved, except the sold / rented setting. " + NEEDS_0003;
+  }
   if (error) return { error: error.message };
   refresh();
-  return { ok: true };
+  return { ok: true, message };
 }
-
-// ───────── Ready Reckoner rates (ticker) ─────────
 
 export async function saveRate(_: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
   await requireAdmin();
@@ -483,6 +506,69 @@ export async function deleteRate(id: string): Promise<ActionResult> {
   if (isDemoMode) return DEMO_ERR;
   const supabase = await createClient();
   const { error } = await supabase.from("market_rates").delete().eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+const SQFT_PER_SQM = 10.7639;
+
+export type RateImportRow = { locality: string; flat: number | null; land: number | null; zone?: string | null };
+
+/** Bulk load: updates localities that already exist for the city, adds the rest. */
+export async function importRates(input: { city: string; rate_year: string; unit: "sqm" | "sqft"; rows: RateImportRow[] }): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const city = input.city.trim();
+  const rate_year = input.rate_year.trim();
+  if (!city || !rate_year) return { error: "City and rate year are required." };
+  const conv = (v: number | null) => {
+    if (v == null || !Number.isFinite(v) || v < 0) return null;
+    return Math.round(input.unit === "sqm" ? v / SQFT_PER_SQM : v);
+  };
+  const seen = new Map<string, { locality: string; flat_rate_sqft: number | null; land_rate_sqft: number | null; zone_ref: string | null }>();
+  for (const r of input.rows.slice(0, 500)) {
+    const locality = String(r.locality ?? "").trim().slice(0, 80);
+    const flat = conv(r.flat);
+    const land = conv(r.land);
+    if (!locality || (flat == null && land == null)) continue;
+    seen.set(locality.toLowerCase(), { locality, flat_rate_sqft: flat, land_rate_sqft: land, zone_ref: r.zone ? String(r.zone).trim().slice(0, 60) : null });
+  }
+  if (!seen.size) return { error: "No usable rows. Each row needs a locality and at least one rate." };
+
+  const supabase = await createClient();
+  const { data: existing, error: readErr } = await supabase.from("market_rates").select("id, locality").ilike("city", city);
+  if (readErr) return { error: missingColumn(readErr.message) ? NEEDS_0003 : readErr.message };
+  const byName = new Map((existing ?? []).map((e) => [String(e.locality).toLowerCase(), e.id as string]));
+
+  let added = 0;
+  let updated = 0;
+  const now = new Date().toISOString();
+  const inserts = [];
+  for (const [key, row] of seen) {
+    const id = byName.get(key);
+    if (id) {
+      const { error } = await supabase.from("market_rates").update({ ...row, rate_year, updated_at: now }).eq("id", id);
+      if (error) return { error: `${row.locality}: ${error.message}` };
+      updated++;
+    } else {
+      inserts.push({ ...row, city, rate_year, is_visible: true, display_order: 0, updated_at: now });
+    }
+  }
+  if (inserts.length) {
+    const { error } = await supabase.from("market_rates").insert(inserts);
+    if (error) return { error: error.message };
+    added = inserts.length;
+  }
+  refresh();
+  return { ok: true, message: `${added} added, ${updated} updated.` };
+}
+
+export async function setAllRatesVisible(visible: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("market_rates").update({ is_visible: visible }).not("id", "is", null);
   if (error) return { error: error.message };
   refresh();
   return { ok: true };

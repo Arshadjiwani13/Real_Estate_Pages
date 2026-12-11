@@ -12,14 +12,17 @@ export type EnquiryLabels = {
   success: string;
   error: string;
   privacy: string;
+  broker: string;
 };
 
 export function EnquiryForm({
   propertyId,
+  propertySlug,
   defaultMessage = "",
   labels,
 }: {
   propertyId?: string;
+  propertySlug?: string;
   defaultMessage?: string;
   labels: EnquiryLabels;
 }) {
@@ -49,7 +52,7 @@ export function EnquiryForm({
           const res = await fetch("/api/enquiry", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...body, property_id: propertyId ?? null, started_at: startedAt.current || Date.now() }),
+            body: JSON.stringify({ ...body, property_id: propertyId ?? null, property_slug: propertySlug ?? null, is_broker: fd.get("is_broker") === "on", started_at: startedAt.current || Date.now() }),
           });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(json.error || labels.error);
@@ -65,6 +68,9 @@ export function EnquiryForm({
       <input name="phone" required type="tel" minLength={7} maxLength={20} placeholder={labels.phone} className="input" autoComplete="tel" />
       <input name="email" type="email" maxLength={200} placeholder={labels.email} className="input" autoComplete="email" />
       <textarea name="message" rows={3} maxLength={2000} placeholder={labels.message} defaultValue={defaultMessage} className="input resize-none" />
+      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink/80">
+        <input type="checkbox" name="is_broker" className="h-4 w-4 accent-[#141414]" /> {labels.broker}
+      </label>
       {/* Honeypot: hidden from humans */}
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       {state === "error" && <p className="text-sm text-danger">{err || labels.error}</p>}

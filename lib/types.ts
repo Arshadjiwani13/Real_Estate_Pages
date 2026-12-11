@@ -29,6 +29,9 @@ export interface Property {
   is_featured: boolean;
   status: ListingStatus;
   display_order: number;
+  /** Link-only: reachable by its link, hidden from lists and search engines. */
+  is_unlisted?: boolean;
+  status_changed_at?: string | null;
 
   title_hi?: string | null;
   description?: string | null;
@@ -111,6 +114,7 @@ export interface Enquiry {
   email: string | null;
   message: string | null;
   status: EnquiryStatus;
+  is_broker?: boolean;
   created_at: string;
 }
 
@@ -124,6 +128,8 @@ export interface SiteSettings {
   office_address?: string | null;
   about?: string | null;
   about_hi?: string | null;
+  /** Sold / rented listings leave the site after this many days. 0 = keep showing. */
+  hide_closed_after_days?: number | null;
 }
 
 export interface PropertyFilters {

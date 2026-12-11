@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, MapPin, Maximize2, Navigation } from "lucide-react";
+import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, FileText, MapPin, Maximize2, Navigation } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { getPublishedBySlug, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
 import { SITE_URL } from "@/lib/env";
-import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, sortedImages } from "@/lib/format";
+import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, shareLines, sortedImages } from "@/lib/format";
 import { buildFacts, mapEmbed, youtubeEmbed } from "@/lib/facts";
 import { AMENITIES, optLabel, subTypeLabel } from "@/lib/options";
 import { Gallery } from "@/components/property/Gallery";
 import { EnquiryForm } from "@/components/property/EnquiryForm";
-import { ContactButtons } from "@/components/property/ContactButtons";
+import { ContactButtons, WhatsAppIcon } from "@/components/property/ContactButtons";
 import { ShareButton } from "@/components/property/ShareButton";
 import { PriceText, PropertyCard } from "@/components/property/PropertyCard";
 
@@ -27,6 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: p.title,
     description,
     alternates: { canonical: `/properties/${p.slug}` },
+    // Link-only listings must never reach search engines.
+    robots: p.is_unlisted ? { index: false, follow: false } : undefined,
     openGraph: { title: p.title, description, images: img ? [{ url: img }] : undefined, type: "article" },
   };
 }
@@ -93,7 +95,18 @@ export default async function PropertyPage({ params }: Props) {
                 </p>
               )}
             </div>
-            <ShareButton title={title} label={t.property.share} copiedLabel={t.property.copied} />
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(t.property.shareText(title, shareLines(p, t, locale), url))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-whatsapp py-2"
+              >
+                <WhatsAppIcon className="h-4 w-4" /> {t.property.whatsappShare}
+              </a>
+              <Link href={`/sheet/${p.slug}`} target="_blank" className="btn-outline py-2"><FileText className="h-4 w-4" /> {t.property.sheet}</Link>
+              <ShareButton title={title} label={t.property.share} copiedLabel={t.property.copied} />
+            </div>
           </div>
 
           {/* Key facts strip */}
@@ -231,10 +244,11 @@ export default async function PropertyPage({ params }: Props) {
             <p className="mb-5 mt-1 text-sm text-slate">{t.enquiry.subtitle}</p>
             <EnquiryForm
               propertyId={p.id}
+              propertySlug={p.slug}
               defaultMessage={t.enquiry.defaultMessage(title)}
               labels={{
                 name: t.enquiry.name, phone: t.enquiry.phone, email: t.enquiry.email, message: t.enquiry.message,
-                submit: t.enquiry.submit, sending: t.enquiry.sending, success: t.enquiry.success, error: t.enquiry.error, privacy: t.enquiry.privacy,
+                submit: t.enquiry.submit, sending: t.enquiry.sending, success: t.enquiry.success, error: t.enquiry.error, privacy: t.enquiry.privacy, broker: t.enquiry.broker,
               }}
             />
             {(s.phone || s.whatsapp) && (

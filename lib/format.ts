@@ -86,3 +86,23 @@ export function whatsappNumber(phone: string | null | undefined) {
   const d = digitsOnly(phone);
   return d.length === 10 ? `91${d}` : d;
 }
+
+/** Short plain-text facts for sharing a listing in a message: place, price, area, configuration. */
+export function shareLines(
+  p: Property,
+  t: { property: { priceOnRequest: string; perMonth: string; negotiable: string }; deal: Record<string, string> },
+  locale: "en" | "hi" = "en",
+): string[] {
+  const where = [p.locality, p.city].filter(Boolean).join(", ");
+  const price = mainPrice(p);
+  const priceText =
+    p.price_on_request || !price
+      ? t.property.priceOnRequest
+      : `${formatINRShort(price, locale)}${p.deal_type === "rent" ? ` ${t.property.perMonth}` : ""}${p.price_negotiable ? ` (${t.property.negotiable})` : ""}`;
+  const area = primaryArea(p);
+  return [
+    where,
+    `${t.deal[p.deal_type]}: ${priceText}`,
+    [p.bhk != null ? `${p.bhk} BHK` : "", area != null ? formatArea(area, p.area_unit, locale) : ""].filter(Boolean).join(" · "),
+  ].filter(Boolean);
+}

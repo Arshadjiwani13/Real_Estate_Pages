@@ -10,9 +10,9 @@ import { WhatsAppIcon } from "@/components/property/ContactButtons";
 const TONE: Record<EnquiryStatus, string> = { new: "bg-accent text-white", contacted: "bg-success/15 text-success", closed: "bg-mist text-slate" };
 
 function csv(rows: Enquiry[]) {
-  const head = ["Date", "Property", "Name", "Phone", "Email", "Message", "Status"];
+  const head = ["Date", "Property", "Name", "Broker", "Phone", "Email", "Message", "Status"];
   const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = rows.map((e) => [new Date(e.created_at).toISOString(), e.property_title ?? "General", e.name, e.phone, e.email, e.message, e.status].map(esc).join(","));
+  const lines = rows.map((e) => [new Date(e.created_at).toISOString(), e.property_title ?? "General", e.name, e.is_broker ? "Yes" : "", e.phone, e.email, e.message, e.status].map(esc).join(","));
   return [head.join(","), ...lines].join("\n");
 }
 
@@ -63,6 +63,7 @@ export function EnquiryList({ enquiries }: { enquiries: Enquiry[] }) {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{e.name}</span>
+                  {e.is_broker && <span className="chip bg-ink text-white">Broker / agent</span>}
                   <span className={`chip ${TONE[e.status]} capitalize`}>{e.status}</span>
                   <span className="text-xs text-slate">{new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>

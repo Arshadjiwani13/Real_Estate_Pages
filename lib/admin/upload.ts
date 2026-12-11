@@ -2,7 +2,10 @@
 import { createClient } from "@/lib/supabase/client";
 import { MEDIA_BUCKET } from "@/lib/env";
 
-/** Downscale large photos in the browser (max 2000px, WebP) to keep pages fast and storage small. */
+/**
+ * Re-draw every photo in the browser (max 2000px, WebP). Besides keeping pages fast, this drops all
+ * embedded camera data — GPS position, date, phone model — because only the pixels are copied.
+ */
 export async function compressImage(file: File, maxSide = 2000, quality = 0.82): Promise<Blob> {
   if (!file.type.startsWith("image/") || file.type === "image/gif" || file.type === "image/svg+xml") return file;
   try {
@@ -13,7 +16,9 @@ export async function compressImage(file: File, maxSide = 2000, quality = 0.82):
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", quality));
-    return blob && blob.size < file.size ? blob : file;
+    if (blob) return blob;
+    const jpeg = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", quality));
+    return jpeg ?? file;
   } catch {
     return file;
   }

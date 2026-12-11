@@ -19,6 +19,7 @@ export type Row = {
   cover: string | null;
   is_published: boolean;
   is_featured: boolean;
+  is_unlisted: boolean;
   status: ListingStatus;
   display_order: number;
   gaps: string[];
@@ -100,6 +101,7 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                         <Link href={`/admin/properties/${r.id}`} className="line-clamp-1 font-medium hover:text-accent">{r.title}</Link>
                         <p className="text-xs text-slate">
                           {CAT[r.category]} · {r.deal_type === "sale" ? "Sale" : "Rent"}{r.location && ` · ${r.location}`}
+                          {r.is_unlisted && <span className="ml-1.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-white">Link-only</span>}
                         </p>
                       </div>
                     </div>

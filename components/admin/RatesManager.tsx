@@ -1,8 +1,8 @@
 "use client";
-import { startTransition, useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
-import { deleteRate, saveRate } from "@/app/admin/actions";
+import { ClipboardPaste, Download, Eye, EyeOff, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { deleteRate, importRates, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
 import type { MarketRate } from "@/lib/types";
 
 const inr = (n: number | null) => (n == null ? "—" : "₹" + new Intl.NumberFormat("en-IN").format(n));
@@ -47,17 +47,166 @@ function RateForm({ rate, onDone }: { rate?: MarketRate; onDone: () => void }) {
   );
 }
 
+/** Major Pune and Pimpri-Chinchwad localities, used only as row names in the import template. */
+const PUNE_LOCALITIES = [
+  "Aundh", "Baner", "Balewadi", "Bavdhan", "Pashan", "Kothrud", "Karve Nagar", "Warje", "Erandwane", "Deccan Gymkhana",
+  "Shivajinagar", "Model Colony", "Camp", "Koregaon Park", "Kalyani Nagar", "Viman Nagar", "Yerawada", "Kharadi",
+  "Wadgaon Sheri", "Dhanori", "Lohegaon", "Wagholi", "Hadapsar", "Magarpatta", "Mundhwa", "Wanowrie", "NIBM Road",
+  "Kondhwa", "Undri", "Bibwewadi", "Katraj", "Dhankawadi", "Sinhagad Road", "Hinjewadi", "Wakad", "Pimple Saudagar",
+  "Pimple Nilakh", "Pimpri", "Chinchwad", "Nigdi", "Ravet", "Bhosari",
+];
+
+const num = (v: string | undefined) => {
+  const c = (v ?? "").replace(/[₹,\s]|rs\.?|inr/gi, "");
+  if (!c) return null;
+  const x = Number(c);
+  return Number.isFinite(x) && x >= 0 ? x : null;
+};
+
+/** Accepts rows copied from Excel / Google Sheets (tabs), or typed with commas, semicolons or |. */
+function parseRows(text: string): { rows: RateImportRow[]; skipped: number } {
+  const rows: RateImportRow[] = [];
+  let skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const cells = (line.includes("\t") ? line.split("\t") : line.split(/[;|]|,(?!\d{2,3}(?:\D|$))/)).map((c) => c.trim());
+    const [locality, flat, land, zone] = cells;
+    const f = num(flat);
+    const l = num(land);
+    if (!locality || (f == null && l == null)) {
+      skipped++;
+      continue;
+    }
+    rows.push({ locality, flat: f, land: l, zone: zone || null });
+  }
+  return { rows, skipped };
+}
+
+function BulkImport({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [city, setCity] = useState("Pune");
+  const [year, setYear] = useState("2026-27");
+  const [unit, setUnit] = useState<"sqm" | "sqft">("sqm");
+  const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [pending, start] = useTransition();
+  const { rows, skipped } = useMemo(() => parseRows(text), [text]);
+  const toSqft = (v: number | null) => (v == null ? "—" : inr(Math.round(unit === "sqm" ? v / 10.7639 : v)));
+
+  return (
+    <div className="card space-y-4 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-semibold">Import many localities at once</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate">
+            Keep the rates in one Excel or Google Sheets file with four columns — <b>Locality, Flat rate, Land rate, Zone no.</b> (zone is optional).
+            Select the rows, copy, and paste below. Localities that already exist are updated; new ones are added. Repeat once a year when the government revises the rates.
+          </p>
+        </div>
+        <button type="button" onClick={onDone} className="btn-ghost shrink-0"><X className="h-4 w-4" /> Close</button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div><label className="label">City</label><input value={city} onChange={(e) => setCity(e.target.value)} className="input" /></div>
+        <div><label className="label">Rate year</label><input value={year} onChange={(e) => setYear(e.target.value)} className="input" /></div>
+        <div>
+          <label className="label">Figures are per</label>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as "sqm" | "sqft")} className="input">
+            <option value="sqm">Square metre (as on the official statement)</option>
+            <option value="sqft">Square foot</option>
+          </select>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn-outline py-2 text-xs"
+          onClick={() => {
+            const csv = ["Locality,Flat rate per sq m,Land rate per sq m,Zone no.", ...PUNE_LOCALITIES.map((l) => `${l},,,`)].join("\n");
+            const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+            Object.assign(document.createElement("a"), { href: url, download: "pune-ready-reckoner-template.csv" }).click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          <Download className="h-3.5 w-3.5" /> Download Pune template ({PUNE_LOCALITIES.length} localities)
+        </button>
+        <button type="button" className="btn-outline py-2 text-xs" onClick={() => setText(PUNE_LOCALITIES.map((l) => `${l}\t\t\t`).join("\n"))}>
+          <ClipboardPaste className="h-3.5 w-3.5" /> Fill the box with Pune locality names
+        </button>
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={9}
+        spellCheck={false}
+        placeholder={"Viman Nagar\t85000\t62000\t12/45\nKharadi\t78000\t55000"}
+        className="input font-mono text-xs"
+      />
+      {text.trim() && (
+        <div className="rounded-xl border border-line">
+          <p className="border-b border-line bg-mist/60 px-4 py-2 text-xs font-medium">
+            {rows.length} row{rows.length === 1 ? "" : "s"} ready{skipped > 0 && ` · ${skipped} skipped (no rate entered, or a heading row)`} — shown as they will appear, in ₹ per sq ft
+          </p>
+          <div className="max-h-56 overflow-auto">
+            <table className="w-full text-xs">
+              <tbody className="divide-y divide-line">
+                {rows.map((r, k) => (
+                  <tr key={k}><td className="px-4 py-1.5 font-medium">{r.locality}</td><td className="px-3 py-1.5">Flat {toSqft(r.flat)}</td><td className="px-3 py-1.5">Land {toSqft(r.land)}</td><td className="px-3 py-1.5 text-slate">{r.zone ?? ""}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={pending || rows.length === 0}
+          className="btn-primary"
+          onClick={() =>
+            start(async () => {
+              setMsg(null);
+              const res = await importRates({ city, rate_year: year, unit, rows });
+              if (res.error) setMsg({ error: res.error });
+              else {
+                setMsg({ ok: res.message ?? "Imported." });
+                setText("");
+                router.refresh();
+              }
+            })
+          }
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Import {rows.length || ""} rate{rows.length === 1 ? "" : "s"}
+        </button>
+        {msg?.error && <p className="text-sm text-danger">{msg.error}</p>}
+        {msg?.ok && <p className="text-sm text-success">{msg.ok}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function RatesManager({ rates }: { rates: MarketRate[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "bulk" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-4">
       {editing === "new" ? (
         <RateForm onDone={() => setEditing(null)} />
+      ) : editing === "bulk" ? (
+        <BulkImport onDone={() => setEditing(null)} />
       ) : (
-        <button onClick={() => setEditing("new")} className="btn-primary"><Plus className="h-4 w-4" /> Add locality rate</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setEditing("bulk")} className="btn-primary"><ClipboardPaste className="h-4 w-4" /> Import from a sheet</button>
+          <button onClick={() => setEditing("new")} className="btn-outline"><Plus className="h-4 w-4" /> Add one locality</button>
+          {rates.length > 0 && (
+            <>
+              <button disabled={pending} onClick={() => start(async () => { const r = await setAllRatesVisible(true); setErr(r.error ?? null); router.refresh(); })} className="btn-ghost"><Eye className="h-4 w-4" /> Show all</button>
+              <button disabled={pending} onClick={() => start(async () => { const r = await setAllRatesVisible(false); setErr(r.error ?? null); router.refresh(); })} className="btn-ghost"><EyeOff className="h-4 w-4" /> Hide all</button>
+            </>
+          )}
+        </div>
       )}
       {err && <p className="text-sm text-danger">{err}</p>}
       <div className={`card overflow-x-auto ${pending ? "opacity-60" : ""}`}>

@@ -35,12 +35,31 @@ Enquiries are always saved in **Admin → Enquiries** even if email is not set u
 
 Buy e.g. `jiwaniproperties.in` from any registrar → Vercel **Project → Settings → Domains → Add** → follow the DNS instructions. Update `NEXT_PUBLIC_SITE_URL`.
 
+## One-time database update (rates, link-only listings, broker flag)
+
+In Supabase **SQL Editor**, paste all of `supabase/migrations/0003_rates_linkonly_broker.sql` and click **Run**.
+It is safe to run more than once and already includes `0002`, so a fresh setup needs only `0001` and `0003`.
+
 ## Price ticker (Government Ready Reckoner rates)
 
-1. One-time: in Supabase **SQL Editor**, paste all of `supabase/migrations/0002_market_rates.sql` and click **Run**.
-2. In the site's **Admin → Market rates**, add a row per locality: flat rate and/or land rate per sq ft, and the rate year.
-3. Take the figures from the official Annual Statement of Rates on https://igrmaharashtra.gov.in (rates there are per sq m; divide by 10.764 for per sq ft).
-4. The ticker appears under the home-page banner once at least one visible row exists. Property pages in a matching locality also show the rate.
+The government publishes these rates once a year on the IGR Maharashtra e-ASR page, zone by zone, without a downloadable file,
+and the site is not reachable from servers outside India. So rates are loaded in bulk from a sheet instead of one by one:
+
+1. **Admin → Market rates → Import from a sheet → Download Pune template** (42 localities, names only).
+2. Fill the flat and land rate per square metre for the localities you want (leave the rest blank) and, optionally, the zone number.
+3. Copy the rows from Excel / Google Sheets, paste them into the box, check the preview and click **Import**.
+   Per-square-metre figures are converted to per square foot automatically. Existing localities are updated, new ones added.
+4. Repeat once a year after the April revision. **Show all / Hide all** switches the whole ticker on or off.
+
+A locality has several zones with different rates; use the zone that best represents it. Never load figures from property portals as government rates.
+
+## Sharing and discretion
+
+- **Link-only** (edit page of a property): the listing leaves every list, the sitemap and Google, and gets a new private link. Use **Copy private link** to send it.
+- **Sold / rented listings** leave the website automatically after the number of days set in **Site settings** (default 30; 0 keeps them).
+- Each property page has **Share on WhatsApp** and a printable **One-page sheet** (contact details can be hidden before printing).
+- Enquiries from people who tick **I am a broker / agent** carry a label in **Admin → Enquiries**.
+- Photos are re-drawn in the browser before upload, which removes GPS position and other camera data.
 
 ## Daily use
 

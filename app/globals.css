@@ -14,7 +14,7 @@
   --color-danger: #b4443a;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-head: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-deva: var(--font-noto-deva), var(--font-inter), sans-serif;
 
   --shadow-card: 0 1px 2px rgb(20 20 20 / 0.04), 0 12px 32px -16px rgb(20 20 20 / 0.22);
@@ -36,7 +36,7 @@ body {
 
 html[lang="hi"] body { font-family: var(--font-deva); }
 
-.font-display { font-family: var(--font-serif); font-optical-sizing: auto; letter-spacing: -0.025em; font-weight: 500; }
+.font-display { font-family: var(--font-head); font-optical-sizing: auto; letter-spacing: -0.035em; font-weight: 650; }
 html[lang="hi"] .font-display { font-family: var(--font-deva); font-weight: 600; letter-spacing: 0; }
 
 @utility container-x { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8; }
@@ -75,4 +75,12 @@ html[lang="hi"] .eyebrow, html[lang="hi"] .label { letter-spacing: 0; text-trans
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee { animation: none !important; }
+}
+
+/* One-page property sheet */
+@page { size: A4; margin: 11mm; }
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
 }

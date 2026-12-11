@@ -30,7 +30,7 @@ export default async function EditProperty({ params, searchParams }: { params: P
           <PropertyForm property={p} priv={priv} />
         </div>
         <aside className="order-1 space-y-5 xl:order-2 xl:sticky xl:top-6 xl:self-start">
-          <PublishPanel id={p.id} slug={p.slug} published={p.is_published} featured={p.is_featured} gaps={publishGaps(p, images.length)} score={completeness(p, images.length)} />
+          <PublishPanel id={p.id} slug={p.slug} published={p.is_published} featured={p.is_featured} unlisted={!!p.is_unlisted} gaps={publishGaps(p, images.length)} score={completeness(p, images.length)} />
           <MediaManager propertyId={p.id} images={images} />
           <DocumentUploader propertyId={p.id} floorPlan={p.floor_plan_url} brochure={p.brochure_url} />
         </aside>

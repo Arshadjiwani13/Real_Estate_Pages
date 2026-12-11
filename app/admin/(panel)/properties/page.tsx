@@ -18,6 +18,7 @@ export default async function AdminProperties() {
     cover: coverImage(p),
     is_published: p.is_published,
     is_featured: p.is_featured,
+    is_unlisted: !!p.is_unlisted,
     status: p.status,
     display_order: p.display_order,
     gaps: publishGaps(p, p.property_images?.length ?? 0),

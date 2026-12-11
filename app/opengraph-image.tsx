@@ -16,8 +16,11 @@ export default async function Image() {
           <path d="M64 46 V68 a19 19 0 0 1 -38 0" stroke="#141414" strokeWidth="11" strokeLinecap="round" />
           <rect x="34" y="42" width="11" height="11" rx="2" fill="#C8432B" />
         </svg>
-        <div style={{ fontSize: 104, fontWeight: 700, color: "#141414", letterSpacing: -4, marginTop: 10 }}>{first}</div>
-        <div style={{ fontSize: 30, fontWeight: 600, color: "#C8432B", letterSpacing: 16, textTransform: "uppercase", marginTop: 6 }}>{rest.join(" ")}</div>
+        <div style={{ display: "flex", alignItems: "center", marginTop: 26 }}>
+          <div style={{ fontSize: 92, fontWeight: 800, color: "#141414", letterSpacing: 1, textTransform: "uppercase" }}>{first}</div>
+          <div style={{ width: 3, height: 70, background: "#C8432B", margin: "0 30px" }} />
+          <div style={{ fontSize: 34, fontWeight: 500, color: "#6B6860", letterSpacing: 12, textTransform: "uppercase" }}>{rest.join(" ")}</div>
+        </div>
       </div>
     ),
     size,

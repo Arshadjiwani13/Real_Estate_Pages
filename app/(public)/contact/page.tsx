@@ -44,7 +44,7 @@ export default async function ContactPage() {
         <EnquiryForm
           labels={{
             name: t.enquiry.name, phone: t.enquiry.phone, email: t.enquiry.email, message: t.enquiry.message,
-            submit: t.enquiry.submit, sending: t.enquiry.sending, success: t.enquiry.success, error: t.enquiry.error, privacy: t.enquiry.privacy,
+            submit: t.enquiry.submit, sending: t.enquiry.sending, success: t.enquiry.success, error: t.enquiry.error, privacy: t.enquiry.privacy, broker: t.enquiry.broker,
           }}
         />
       </div>

@@ -222,8 +222,8 @@ export const demoProperties: Property[] = [
 
 export const demoSettings: SiteSettings = {
   brand_name: "Jiwani Properties",
-  tagline: "Homes, commercial spaces, plots and farm land from one family portfolio.",
-  tagline_hi: "एक परिवार के पोर्टफोलियो से घर, व्यावसायिक स्थान, प्लॉट और खेती की ज़मीन।",
+  tagline: "Selected homes, land and commercial spaces in Pune and Yavatmal.",
+  tagline_hi: "पुणे और यवतमाल में चुनिंदा घर, ज़मीन और व्यावसायिक स्थान।",
   phone: "+91 98765 43210",
   whatsapp: "+91 98765 43210",
   email: "hello@example.com",

@@ -10,7 +10,8 @@ const PROPERTY_SELECT = "*, property_images(*)";
 
 // ───────── Public (only published listings, regardless of who is logged in) ─────────
 
-export const getPublishedProperties = cache(async (): Promise<Property[]> => {
+/** Every published row the current visitor may read (the database hides link-only rows from the public). */
+const fetchPublished = cache(async (): Promise<Property[]> => {
   if (isDemoMode) return demoProperties.filter((p) => p.is_published);
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -24,6 +25,24 @@ export const getPublishedProperties = cache(async (): Promise<Property[]> => {
     return [];
   }
   return (data ?? []) as Property[];
+});
+
+/** Sold / rented listings drop off the site after the number of days set in Site settings. */
+function isExpired(p: Property, days: number) {
+  if (!days || days <= 0) return false;
+  if (p.status !== "sold" && p.status !== "rented") return false;
+  if (!p.status_changed_at) return false;
+  return Date.now() - new Date(p.status_changed_at).getTime() > days * 86_400_000;
+}
+
+async function closedDays() {
+  return (await getSettings()).hide_closed_after_days ?? 30;
+}
+
+/** Listings for lists, search, home page and sitemap: published, not link-only, not expired. */
+export const getPublishedProperties = cache(async (): Promise<Property[]> => {
+  const [all, days] = await Promise.all([fetchPublished(), closedDays()]);
+  return all.filter((p) => !p.is_unlisted && !isExpired(p, days));
 });
 
 export async function searchProperties(f: PropertyFilters): Promise<Property[]> {
@@ -63,10 +82,17 @@ export async function getFeaturedProperties(limit = 6) {
   return [...picked, ...others].slice(0, limit);
 }
 
-export async function getPublishedBySlug(slug: string) {
-  const all = await getPublishedProperties();
-  return all.find((p) => p.slug === slug) ?? null;
-}
+/** One listing by its link. Also finds link-only listings, which never appear in lists. */
+export const getPublishedBySlug = cache(async (slug: string): Promise<Property | null> => {
+  const [all, days] = await Promise.all([fetchPublished(), closedDays()]);
+  let p = all.find((x) => x.slug === slug) ?? null;
+  if (!p && !isDemoMode) {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_listing_by_slug", { p_slug: slug });
+    if (!error && data) p = data as Property;
+  }
+  return p && !isExpired(p, days) ? p : null;
+});
 
 export async function getCities() {
   const all = await getPublishedProperties();

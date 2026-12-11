@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { enquirySchema } from "@/lib/validation";
 import { isDemoMode } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { getPublishedProperties, getSettings } from "@/lib/data";
+import { getPublishedBySlug, getPublishedProperties, getSettings } from "@/lib/data";
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -22,19 +22,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const property = d.property_id ? (await getPublishedProperties()).find((p) => p.id === d.property_id) : undefined;
+  // The slug lookup also resolves link-only listings, which are not in the public list.
+  const bySlug = d.property_slug ? await getPublishedBySlug(d.property_slug) : null;
+  const property = bySlug && (!d.property_id || bySlug.id === d.property_id)
+    ? bySlug
+    : d.property_id ? (await getPublishedProperties()).find((p) => p.id === d.property_id) : undefined;
+  const isBroker = d.is_broker === true || d.is_broker === "on";
 
   if (isDemoMode) return NextResponse.json({ ok: true, demo: true });
 
   const supabase = await createClient();
-  const { error } = await supabase.from("enquiries").insert({
+  const row = {
     property_id: property?.id ?? null,
     property_title: property?.title ?? null,
     name: d.name,
     phone: d.phone,
     email: d.email || null,
     message: d.message || null,
-  });
+  };
+  let { error } = await supabase.from("enquiries").insert({ ...row, is_broker: isBroker });
+  if (error && /is_broker|schema cache/i.test(error.message)) {
+    // Database not yet updated with the broker column: keep the information in the message instead.
+    ({ error } = await supabase.from("enquiries").insert({ ...row, message: isBroker ? `[Broker / agent] ${row.message ?? ""}`.trim() : row.message }));
+  }
   if (error) {
     console.error("enquiry insert", error.message);
     const tooMany = error.message.includes("Too many");
@@ -49,7 +59,7 @@ export async function POST(req: Request) {
       const resend = new Resend(process.env.RESEND_API_KEY);
       const rows: [string, string][] = [
         ["Property", property?.title ?? "General enquiry"],
-        ["Name", d.name],
+        ["Name", d.name + (isBroker ? " (broker / agent)" : "")],
         ["Phone", d.phone],
         ["Email", d.email || "—"],
         ["Message", d.message || "—"],

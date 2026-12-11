@@ -38,12 +38,17 @@ export function SettingsForm({ s }: { s: SiteSettings }) {
       <F label="Tagline (Hindi)" name="tagline_hi" value={s.tagline_hi} full />
       <F label="About us (English)" name="about" value={s.about} area full hint="Leave empty to use the default text." />
       <F label="About us (Hindi)" name="about_hi" value={s.about_hi} area full />
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor="hide_closed_after_days">Hide sold / rented listings after (days)</label>
+        <input id="hide_closed_after_days" name="hide_closed_after_days" type="number" min={0} max={3650} defaultValue={s.hide_closed_after_days ?? 30} className="input max-w-40" />
+        <p className="mt-1 text-[11px] text-slate">A listing marked Sold or Rented leaves the website this many days later. Enter 0 to keep such listings visible.</p>
+      </div>
       <div className="flex items-center gap-3 sm:col-span-2">
         <button disabled={pending} className="btn-primary">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save settings
         </button>
         {state?.error && <p className="text-sm text-danger">{state.error}</p>}
-        {state?.ok && !pending && <p className="flex items-center gap-1.5 text-sm text-success"><CheckCircle2 className="h-4 w-4" /> Saved</p>}
+        {state?.ok && !pending && <p className="flex items-center gap-1.5 text-sm text-success"><CheckCircle2 className="h-4 w-4" /> {state.message ?? "Saved"}</p>}
       </div>
     </form>
   );

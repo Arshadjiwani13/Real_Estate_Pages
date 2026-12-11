@@ -1,6 +1,6 @@
 # Jiwani Properties
 
-Marketing website for the Jiwani family's property portfolio, with a private owner-only admin panel.
+Property listing website for Jiwani Properties, with a private admin panel.
 
 - **Public site:** home, searchable listings (type, buy/rent, city, budget, BHK), property pages with gallery, key facts, amenities, map, enquiry form, WhatsApp and call buttons. English / हिंदी toggle. Floating WhatsApp button, and a home-page ticker of Government Ready Reckoner rates by locality (entered in Admin → Market rates).
 - **Admin (`/admin`):** single login. Add, edit, duplicate or delete properties; upload photos, floor plans, brochures; switch each listing **Visible / Hidden** and **Featured**; mark Sold / Rented; manage enquiries; edit contact details.

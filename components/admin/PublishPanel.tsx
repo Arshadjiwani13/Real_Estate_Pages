@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ExternalLink, Trash2 } from "lucide-react";
-import { deleteProperty, setFeatured, setPublished } from "@/app/admin/actions";
+import { AlertCircle, Check, Copy, ExternalLink, Trash2 } from "lucide-react";
+import { deleteProperty, setFeatured, setPublished, setUnlisted } from "@/app/admin/actions";
 import { Toggle } from "./Toggle";
 
 export function PublishPanel({
@@ -11,6 +11,7 @@ export function PublishPanel({
   slug,
   published,
   featured,
+  unlisted,
   gaps,
   score,
 }: {
@@ -18,12 +19,14 @@ export function PublishPanel({
   slug: string;
   published: boolean;
   featured: boolean;
+  unlisted: boolean;
   gaps: string[];
   score: number;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const run = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
     start(async () => {
       setErr(null);
@@ -57,6 +60,30 @@ export function PublishPanel({
         </div>
         <Toggle checked={featured} disabled={pending} onChange={(v) => run(() => setFeatured(id, v))} label="Featured" />
       </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Link-only</p>
+          <p className="text-xs text-slate">
+            {unlisted
+              ? "Not in any list, search or Google. Only people you send the link to can open it."
+              : "Off — the listing appears in the public list. Switching on gives it a new private link."}
+          </p>
+        </div>
+        <Toggle checked={unlisted} disabled={pending} onChange={(v) => run(() => setUnlisted(id, v))} label="Link-only" />
+      </div>
+      {published && (
+        <button
+          type="button"
+          className="btn-outline w-full py-2 text-xs"
+          onClick={async () => {
+            await navigator.clipboard.writeText(`${window.location.origin}/properties/${slug}`);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Link copied" : unlisted ? "Copy private link" : "Copy link"}
+        </button>
+      )}
       <div>
         <div className="mb-1 flex justify-between text-xs"><span className="font-medium">Listing completeness</span><span className="text-slate">{score}%</span></div>
         <div className="h-1.5 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-accent" style={{ width: `${score}%` }} /></div>
