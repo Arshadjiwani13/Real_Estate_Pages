@@ -208,8 +208,8 @@ create table site_settings (
   updated_at timestamptz not null default now()
 );
 insert into site_settings (id, tagline, tagline_hi)
-values (1, 'Family-owned properties, offered directly by the owners.',
-           'परिवार के स्वामित्व वाली संपत्तियाँ, सीधे मालिकों से।');
+values (1, 'Homes, commercial spaces, plots and farm land from one family portfolio.',
+           'एक परिवार के पोर्टफोलियो से घर, व्यावसायिक स्थान, प्लॉट और खेती की ज़मीन।');
 
 -- ───────────── Row Level Security ─────────────
 alter table properties enable row level security;

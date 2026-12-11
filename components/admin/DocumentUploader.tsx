@@ -30,7 +30,7 @@ function Row({ propertyId, field, label, url, accept }: { propertyId: string; fi
   return (
     <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
       <div className="flex min-w-0 items-center gap-2">
-        <FileText className="h-4 w-4 shrink-0 text-gold" />
+        <FileText className="h-4 w-4 shrink-0 text-accent" />
         {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="truncate underline">{label}</a> : <span className="text-slate">{label}</span>}
         {err && <span className="text-xs text-danger">{err}</span>}
       </div>

@@ -30,7 +30,7 @@ export function Gallery({ images, title, photosLabel }: { images: Img[]; title: 
   const side = images.slice(1, 5);
   return (
     <>
-      <div className={`grid gap-2 overflow-hidden rounded-2xl ${side.length ? "md:grid-cols-4 md:grid-rows-2" : ""} md:h-[520px]`}>
+      <div className={`grid gap-2 overflow-hidden rounded-[1.75rem] ${side.length ? "md:grid-cols-4 md:grid-rows-2" : ""} md:h-[520px]`}>
         <button
           type="button"
           onClick={() => setOpen(0)}

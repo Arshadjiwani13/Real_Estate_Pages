@@ -29,7 +29,7 @@ export function EnquiryForm({
 
   if (state === "done") {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl bg-gold-soft p-6 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-xl bg-accent-soft p-6 text-center">
         <CheckCircle2 className="h-9 w-9 text-success" />
         <p className="font-medium">{labels.success}</p>
       </div>

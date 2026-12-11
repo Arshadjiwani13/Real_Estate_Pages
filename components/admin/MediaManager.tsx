@@ -67,9 +67,9 @@ export function MediaManager({ propertyId, images }: { propertyId: string; image
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
         onClick={() => input.current?.click()}
-        className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed p-5 text-center text-sm transition ${drag ? "border-gold bg-gold-soft" : "border-line hover:border-gold"}`}
+        className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed p-5 text-center text-sm transition ${drag ? "border-accent bg-accent-soft" : "border-line hover:border-accent"}`}
       >
-        <Upload className="h-5 w-5 text-gold" />
+        <Upload className="h-5 w-5 text-accent" />
         <span className="font-medium">{busy ?? "Drop photos or click to upload"}</span>
         <span className="text-[11px] text-slate">JPG/PNG/WebP · auto-resized · first photo becomes the cover</span>
         <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
@@ -78,9 +78,9 @@ export function MediaManager({ propertyId, images }: { propertyId: string; image
       {sorted.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-2.5">
           {sorted.map((img, idx) => (
-            <li key={img.id} className={`group relative aspect-[4/3] overflow-hidden rounded-lg bg-mist ${img.is_cover ? "ring-2 ring-gold" : ""}`}>
+            <li key={img.id} className={`group relative aspect-[4/3] overflow-hidden rounded-lg bg-mist ${img.is_cover ? "ring-2 ring-accent" : ""}`}>
               <Image src={img.url} alt="" fill sizes="160px" className="object-cover" />
-              {img.is_cover && <span className="absolute left-1.5 top-1.5 rounded bg-gold px-1.5 py-0.5 text-[10px] font-semibold text-white">COVER</span>}
+              {img.is_cover && <span className="absolute left-1.5 top-1.5 rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-white">COVER</span>}
               <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/70 p-1.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                 <div className="flex gap-1">
                   <button type="button" title="Move left" onClick={() => move(idx, -1)} className="rounded bg-white/90 p-1"><ArrowLeft className="h-3.5 w-3.5" /></button>

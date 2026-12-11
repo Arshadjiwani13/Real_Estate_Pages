@@ -449,3 +449,41 @@ export async function saveSettings(_: ActionResult | undefined, fd: FormData): P
   refresh();
   return { ok: true };
 }
+
+// ───────── Ready Reckoner rates (ticker) ─────────
+
+export async function saveRate(_: ActionResult | undefined, fd: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const row = {
+    city: s(fd, "city"),
+    locality: s(fd, "locality"),
+    flat_rate_sqft: n(fd, "flat_rate_sqft"),
+    land_rate_sqft: n(fd, "land_rate_sqft"),
+    rate_year: s(fd, "rate_year"),
+    zone_ref: s(fd, "zone_ref"),
+    display_order: i(fd, "display_order") ?? 0,
+    is_visible: b(fd, "is_visible"),
+    updated_at: new Date().toISOString(),
+  };
+  if (!row.city || !row.locality || !row.rate_year) return { error: "City, locality and rate year are required." };
+  if (row.flat_rate_sqft == null && row.land_rate_sqft == null) return { error: "Enter a flat rate, a land rate, or both." };
+  const supabase = await createClient();
+  const id = s(fd, "id");
+  const { error } = id
+    ? await supabase.from("market_rates").update(row).eq("id", id)
+    : await supabase.from("market_rates").insert(row);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteRate(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("market_rates").delete().eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}

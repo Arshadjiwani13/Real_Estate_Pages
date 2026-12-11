@@ -1,4 +1,4 @@
-import type { Enquiry, Property, PropertyImage, SiteSettings } from "./types";
+import type { Enquiry, MarketRate, Property, PropertyImage, SiteSettings } from "./types";
 
 /**
  * Sample listings shown only when Supabase is not configured (demo mode).
@@ -222,8 +222,8 @@ export const demoProperties: Property[] = [
 
 export const demoSettings: SiteSettings = {
   brand_name: "Jiwani Properties",
-  tagline: "Family-owned properties, offered directly by the owners.",
-  tagline_hi: "परिवार के स्वामित्व वाली संपत्तियाँ, सीधे मालिकों से।",
+  tagline: "Homes, commercial spaces, plots and farm land from one family portfolio.",
+  tagline_hi: "एक परिवार के पोर्टफोलियो से घर, व्यावसायिक स्थान, प्लॉट और खेती की ज़मीन।",
   phone: "+91 98765 43210",
   whatsapp: "+91 98765 43210",
   email: "hello@example.com",
@@ -243,3 +243,16 @@ export const demoEnquiries: Enquiry[] = [
     created_at: "2026-12-10T09:30:00Z",
   },
 ];
+
+/** Placeholder ticker rows for demo mode only. NOT real government rates. */
+export const demoRates: MarketRate[] = ["Viman Nagar", "Kharadi", "Baner", "Camp", "Kothrud", "Hadapsar"].map((locality, i) => ({
+  id: `demo-rate-${i}`,
+  city: "Pune",
+  locality,
+  flat_rate_sqft: 10000 - i * 500,
+  land_rate_sqft: 6000 - i * 400,
+  rate_year: "sample",
+  zone_ref: null,
+  is_visible: true,
+  display_order: i,
+}));

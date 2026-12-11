@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden bg-ink lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(176,141,87,0.25),transparent_60%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(200,67,43,0.35),transparent_60%)]" />
         <div className="relative flex h-full flex-col justify-end p-14 text-white">
           <p className="eyebrow">Admin</p>
           <h1 className="font-display mt-3 text-5xl">{s.brand_name}</h1>

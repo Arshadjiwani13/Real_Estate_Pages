@@ -45,7 +45,7 @@ export function PublishPanel({
         <Toggle checked={published} disabled={pending || (!published && gaps.length > 0)} onChange={(v) => run(() => setPublished(id, v))} label="Visible on website" />
       </div>
       {!published && gaps.length > 0 && (
-        <div className="rounded-lg bg-gold-soft p-3 text-xs">
+        <div className="rounded-lg bg-accent-soft p-3 text-xs">
           <p className="mb-1 flex items-center gap-1.5 font-semibold"><AlertCircle className="h-3.5 w-3.5" /> To publish, add:</p>
           <ul className="ml-5 list-disc space-y-0.5">{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
         </div>
@@ -59,7 +59,7 @@ export function PublishPanel({
       </div>
       <div>
         <div className="mb-1 flex justify-between text-xs"><span className="font-medium">Listing completeness</span><span className="text-slate">{score}%</span></div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-gold" style={{ width: `${score}%` }} /></div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-accent" style={{ width: `${score}%` }} /></div>
         <p className="mt-1 text-[11px] text-slate">Optional details help buyers decide; nothing beyond the basics is required.</p>
       </div>
       {err && <p className="text-sm text-danger">{err}</p>}

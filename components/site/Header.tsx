@@ -16,12 +16,12 @@ export async function Header() {
     { href: "/contact", label: t.nav.contact },
   ];
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-md">
-      <div className="container-x relative flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 border-b border-ink/10 bg-paper/90 backdrop-blur-md">
+      <div className="container-x relative flex h-[72px] items-center justify-between gap-4">
         <Logo name={s.brand_name} />
         <nav className="hidden items-center gap-7 md:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="text-sm font-medium text-ink/80 transition hover:text-ink">
+            <Link key={l.href} href={l.href} className="relative text-sm font-medium text-ink/80 transition after:absolute after:-bottom-1 after:left-0 after:h-0.5 after:w-0 after:bg-accent after:transition-all hover:text-ink hover:after:w-full">
               {l.label}
             </Link>
           ))}

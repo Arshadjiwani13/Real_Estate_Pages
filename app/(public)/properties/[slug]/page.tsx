@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, MapPin, Maximize2, Navigation } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
-import { getPublishedBySlug, getPublishedProperties, getSettings } from "@/lib/data";
+import { getPublishedBySlug, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
 import { SITE_URL } from "@/lib/env";
 import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, sortedImages } from "@/lib/format";
 import { buildFacts, mapEmbed, youtubeEmbed } from "@/lib/facts";
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PropertyPage({ params }: Props) {
   const { slug } = await params;
-  const [p, { t, locale }, s, all] = await Promise.all([getPublishedBySlug(slug), getDictionary(), getSettings(), getPublishedProperties()]);
+  const [p, { t, locale }, s, all, rates] = await Promise.all([getPublishedBySlug(slug), getDictionary(), getSettings(), getPublishedProperties(), getVisibleRates()]);
   if (!p) notFound();
 
   const { title, description } = localized(p, locale);
@@ -49,6 +49,8 @@ export default async function PropertyPage({ params }: Props) {
     .filter((x) => x.id !== p.id && x.category === p.category && x.status === "available")
     .slice(0, 3);
   const price = mainPrice(p);
+  const govt = rates.find((r) => r.locality.toLowerCase() === (p.locality ?? "").toLowerCase() && r.city.toLowerCase() === (p.city ?? "").toLowerCase());
+  const govtRate = govt ? (p.category === "plot" || p.category === "agricultural" ? govt.land_rate_sqft : govt.flat_rate_sqft) ?? govt.flat_rate_sqft ?? govt.land_rate_sqft : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -65,7 +67,7 @@ export default async function PropertyPage({ params }: Props) {
   };
 
   return (
-    <article className="container-x py-8">
+    <article className="container-x py-8 lg:py-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <Link href="/properties" className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> {t.property.backToList}
@@ -79,14 +81,14 @@ export default async function PropertyPage({ params }: Props) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="mb-3 flex flex-wrap gap-2">
-                <span className="chip bg-gold-soft">{t.deal[p.deal_type]}</span>
+                <span className="chip bg-accent-soft">{t.deal[p.deal_type]}</span>
                 <span className="chip">{subTypeLabel(p.category, p.sub_type, locale) ?? t.category[p.category]}</span>
                 {p.status !== "available" && <span className="chip bg-danger text-white">{t.status[p.status]}</span>}
               </div>
-              <h1 className="font-display text-3xl leading-tight sm:text-4xl">{title}</h1>
+              <h1 className="font-display text-4xl leading-[1.05] sm:text-6xl">{title}</h1>
               {where && (
                 <p className="mt-2 flex items-center gap-1.5 text-slate">
-                  <MapPin className="h-4 w-4 text-gold" />
+                  <MapPin className="h-4 w-4 text-accent" />
                   {p.show_exact_location && p.address ? `${p.address}, ${where}` : where}
                 </p>
               )}
@@ -95,7 +97,7 @@ export default async function PropertyPage({ params }: Props) {
           </div>
 
           {/* Key facts strip */}
-          <div className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+          <div className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-[1.5rem] border border-ink/10 bg-ink/10 sm:grid-cols-4">
             <div className="bg-white p-4">
               <p className="label">{p.deal_type === "rent" ? t.deal.rent : t.deal.sale}</p>
               <p className="font-display text-2xl"><PriceText p={p} t={t} locale={locale} /></p>
@@ -104,20 +106,20 @@ export default async function PropertyPage({ params }: Props) {
             {area != null && (
               <div className="bg-white p-4">
                 <p className="label">{t.property.area}</p>
-                <p className="flex items-center gap-1.5 text-lg font-semibold"><Maximize2 className="h-4 w-4 text-gold" /> {formatArea(area, p.area_unit, locale)}</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><Maximize2 className="h-4 w-4 text-accent" /> {formatArea(area, p.area_unit, locale)}</p>
                 {ppsf && <p className="text-xs text-slate">{formatINR(ppsf)} / sq ft</p>}
               </div>
             )}
             {p.bhk != null && (
               <div className="bg-white p-4">
                 <p className="label">{t.property.beds}</p>
-                <p className="flex items-center gap-1.5 text-lg font-semibold"><BedDouble className="h-4 w-4 text-gold" /> {p.bhk} BHK</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><BedDouble className="h-4 w-4 text-accent" /> {p.bhk} BHK</p>
               </div>
             )}
             {p.bathrooms != null && (
               <div className="bg-white p-4">
                 <p className="label">{t.property.baths}</p>
-                <p className="flex items-center gap-1.5 text-lg font-semibold"><Bath className="h-4 w-4 text-gold" /> {p.bathrooms}</p>
+                <p className="flex items-center gap-1.5 text-lg font-semibold"><Bath className="h-4 w-4 text-accent" /> {p.bathrooms}</p>
               </div>
             )}
           </div>
@@ -129,9 +131,16 @@ export default async function PropertyPage({ params }: Props) {
             </div>
           )}
 
+          {govt && govtRate != null && (
+            <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-sm">
+              <span className="font-medium">{t.rates.inLocality(govt.locality)}:</span> {formatINR(govtRate)} {t.rates.perSqft}
+              <span className="text-slate"> · {t.rates.year(govt.rate_year)}. {t.rates.note}</span>
+            </p>
+          )}
+
           {description && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.description}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.description}</h2>
               <div className="space-y-4 leading-relaxed text-ink/85">
                 {description.split(/\n{2,}/).map((para, i) => <p key={i} className="whitespace-pre-line">{para}</p>)}
               </div>
@@ -140,7 +149,7 @@ export default async function PropertyPage({ params }: Props) {
 
           {facts.length > 0 && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.overview}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.overview}</h2>
               <dl className="grid overflow-hidden rounded-2xl border border-line bg-white sm:grid-cols-2">
                 {facts.map((f) => (
                   <div key={f.label} className="flex justify-between gap-4 border-b border-line px-5 py-3.5 text-sm sm:[&:nth-last-child(-n+2)]:border-b-0 last:border-b-0">
@@ -154,11 +163,11 @@ export default async function PropertyPage({ params }: Props) {
 
           {p.amenities.length > 0 && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.amenities}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.amenities}</h2>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {p.amenities.map((a) => (
                   <li key={a} className="flex items-center gap-2 text-sm">
-                    <span className="grid h-6 w-6 place-items-center rounded-full bg-gold-soft"><Check className="h-3.5 w-3.5 text-gold" /></span>
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-accent-soft"><Check className="h-3.5 w-3.5 text-accent" /></span>
                     {optLabel(AMENITIES, a, locale)}
                   </li>
                 ))}
@@ -168,7 +177,7 @@ export default async function PropertyPage({ params }: Props) {
 
           {video && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.video}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.video}</h2>
               <div className="aspect-video overflow-hidden rounded-2xl bg-mist">
                 <iframe src={video} title={t.property.video} className="h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" />
               </div>
@@ -177,7 +186,7 @@ export default async function PropertyPage({ params }: Props) {
 
           {(map || p.landmarks.length > 0) && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.location}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.location}</h2>
               {map && (
                 <div className="aspect-[16/9] overflow-hidden rounded-2xl border border-line bg-mist">
                   <iframe src={map} title={t.property.location} className="h-full w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
@@ -190,7 +199,7 @@ export default async function PropertyPage({ params }: Props) {
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {p.landmarks.map((l) => (
                       <li key={l.name} className="flex items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-sm">
-                        <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5 text-gold" /> {l.name}</span>
+                        <span className="flex items-center gap-2"><Navigation className="h-3.5 w-3.5 text-accent" /> {l.name}</span>
                         {l.distance && <span className="text-slate">{l.distance}</span>}
                       </li>
                     ))}
@@ -202,7 +211,7 @@ export default async function PropertyPage({ params }: Props) {
 
           {(p.floor_plan_url || p.brochure_url) && (
             <section className="mt-12">
-              <h2 className="font-display mb-4 text-2xl">{t.property.documents}</h2>
+              <h2 className="font-display mb-5 text-3xl">{t.property.documents}</h2>
               <div className="flex flex-wrap gap-3">
                 {p.floor_plan_url && (
                   <a href={p.floor_plan_url} target="_blank" rel="noopener noreferrer" className="btn-outline"><FileImage className="h-4 w-4" /> {t.property.floorPlan}</a>
@@ -217,7 +226,7 @@ export default async function PropertyPage({ params }: Props) {
 
         {/* Sticky enquiry card */}
         <aside>
-          <div id="enquire" className="card sticky top-24 scroll-mt-24 p-6">
+          <div id="enquire" className="sticky top-24 scroll-mt-24 rounded-[1.75rem] border border-ink/10 bg-white p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-xl">{t.enquiry.title}</h2>
             <p className="mb-5 mt-1 text-sm text-slate">{t.enquiry.subtitle}</p>
             <EnquiryForm
@@ -255,8 +264,8 @@ export default async function PropertyPage({ params }: Props) {
 
       {similar.length > 0 && (
         <section className="mt-20">
-          <h2 className="font-display mb-8 text-3xl">{t.property.similar}</h2>
-          <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 className="font-display mb-10 text-4xl sm:text-5xl">{t.property.similar}</h2>
+          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {similar.map((x) => <PropertyCard key={x.id} p={x} t={t} locale={locale} />)}
           </div>
         </section>

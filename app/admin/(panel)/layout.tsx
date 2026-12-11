@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ExternalLink, LayoutDashboard, LogOut, MessageSquare, Plus, Building, Settings } from "lucide-react";
+import { ExternalLink, LayoutDashboard, LogOut, MessageSquare, Plus, Building, Settings, TrendingUp } from "lucide-react";
+import { LogoMark } from "@/components/site/Logo";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSettings } from "@/lib/data";
 import { isDemoMode } from "@/lib/env";
@@ -15,19 +16,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: "/admin/properties", label: "Properties", icon: <Building className="h-4 w-4" /> },
     { href: "/admin/enquiries", label: "Enquiries", icon: <MessageSquare className="h-4 w-4" /> },
+    { href: "/admin/rates", label: "Market rates", icon: <TrendingUp className="h-4 w-4" /> },
     { href: "/admin/settings", label: "Site settings", icon: <Settings className="h-4 w-4" /> },
   ];
   return (
     <div className="min-h-screen bg-mist/50 lg:grid lg:grid-cols-[240px_1fr]">
       <aside className="border-b border-line bg-ink text-white lg:sticky lg:top-0 lg:h-screen lg:border-b-0">
         <div className="flex h-full flex-col gap-6 p-5">
-          <Link href="/admin" className="font-display text-xl">
-            {s.brand_name.split(" ")[0]} <span className="text-gold">Admin</span>
+          <Link href="/admin" className="font-display flex items-center gap-2 text-xl">
+            <LogoMark className="h-8 w-8" />
+            {s.brand_name.split(" ")[0]} <span className="text-accent">Admin</span>
           </Link>
           <nav className="flex gap-1 overflow-x-auto lg:flex-col">
             {nav.map((n) => <AdminNavLink key={n.href} {...n} />)}
           </nav>
-          <Link href="/admin/properties/new" className="btn-gold">
+          <Link href="/admin/properties/new" className="btn-accent">
             <Plus className="h-4 w-4" /> Add property
           </Link>
           <div className="mt-auto hidden space-y-2 text-xs text-white/50 lg:block">
@@ -43,7 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
       <div className="min-w-0">
         {isDemoMode && (
-          <div className="bg-gold-soft px-6 py-2 text-xs font-medium">Demo mode — read-only preview with sample data. Follow SETUP.md to connect Supabase.</div>
+          <div className="bg-accent-soft px-6 py-2 text-xs font-medium">Demo mode — read-only preview with sample data. Follow SETUP.md to connect Supabase.</div>
         )}
         <div className="mx-auto max-w-6xl p-5 sm:p-8">{children}</div>
         <form action={logout} className="p-5 lg:hidden">

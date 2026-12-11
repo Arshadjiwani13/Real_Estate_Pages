@@ -7,7 +7,7 @@ import type { Enquiry, EnquiryStatus } from "@/lib/types";
 import { whatsappNumber } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/property/ContactButtons";
 
-const TONE: Record<EnquiryStatus, string> = { new: "bg-gold text-white", contacted: "bg-success/15 text-success", closed: "bg-mist text-slate" };
+const TONE: Record<EnquiryStatus, string> = { new: "bg-accent text-white", contacted: "bg-success/15 text-success", closed: "bg-mist text-slate" };
 
 function csv(rows: Enquiry[]) {
   const head = ["Date", "Property", "Name", "Phone", "Email", "Message", "Status"];
@@ -66,7 +66,7 @@ export function EnquiryList({ enquiries }: { enquiries: Enquiry[] }) {
                   <span className={`chip ${TONE[e.status]} capitalize`}>{e.status}</span>
                   <span className="text-xs text-slate">{new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-gold">{e.property_title ?? "General enquiry"}</p>
+                <p className="mt-0.5 text-xs font-medium text-accent">{e.property_title ?? "General enquiry"}</p>
                 {e.message && <p className="mt-2 whitespace-pre-line text-sm text-ink/80">{e.message}</p>}
                 <p className="mt-2 flex flex-wrap gap-x-4 text-sm text-slate">
                   <span>{e.phone}</span>

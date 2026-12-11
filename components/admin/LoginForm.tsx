@@ -9,7 +9,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   return (
     <form action={action} className="space-y-4">
       {isDemoMode && (
-        <p className="rounded-lg bg-gold-soft p-3 text-xs">Demo mode: Supabase is not configured, so any input opens a read-only preview of the admin panel.</p>
+        <p className="rounded-lg bg-accent-soft p-3 text-xs">Demo mode: Supabase is not configured, so any input opens a read-only preview of the admin panel.</p>
       )}
       <div>
         <label className="label" htmlFor="email">Email</label>

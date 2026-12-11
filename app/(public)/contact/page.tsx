@@ -13,24 +13,24 @@ export default async function ContactPage() {
     <div className="container-x grid gap-14 py-20 lg:grid-cols-2">
       <div>
         <p className="eyebrow mb-3">{s.brand_name}</p>
-        <h1 className="font-display text-5xl">{t.contact.title}</h1>
+        <h1 className="font-display text-5xl sm:text-7xl">{t.contact.title}</h1>
         <p className="mt-4 max-w-md text-lg text-slate">{t.contact.subtitle}</p>
         <ul className="mt-10 space-y-6">
           {s.phone && (
             <li className="flex gap-4">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-gold-soft"><Phone className="h-5 w-5 text-gold" /></span>
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-accent-soft"><Phone className="h-5 w-5 text-accent" /></span>
               <div><p className="label mb-0.5">{t.contact.phone}</p><a className="text-lg font-medium" href={`tel:${s.phone.replace(/\s/g, "")}`}>{s.phone}</a></div>
             </li>
           )}
           {s.email && (
             <li className="flex gap-4">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-gold-soft"><Mail className="h-5 w-5 text-gold" /></span>
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-accent-soft"><Mail className="h-5 w-5 text-accent" /></span>
               <div><p className="label mb-0.5">{t.contact.email}</p><a className="text-lg font-medium" href={`mailto:${s.email}`}>{s.email}</a></div>
             </li>
           )}
           {s.office_address && (
             <li className="flex gap-4">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-gold-soft"><MapPin className="h-5 w-5 text-gold" /></span>
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-accent-soft"><MapPin className="h-5 w-5 text-accent" /></span>
               <div><p className="label mb-0.5">{t.contact.office}</p><p className="text-lg font-medium">{s.office_address}</p></div>
             </li>
           )}

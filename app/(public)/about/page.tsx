@@ -12,7 +12,7 @@ export default async function AboutPage() {
   return (
     <div className="container-x max-w-3xl py-20">
       <p className="eyebrow mb-3">{s.brand_name}</p>
-      <h1 className="font-display text-5xl">{t.about.title}</h1>
+      <h1 className="font-display text-5xl sm:text-7xl">{t.about.title}</h1>
       <div className="mt-8 space-y-5 text-lg leading-relaxed text-ink/80">
         {body.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
       </div>

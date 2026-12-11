@@ -21,7 +21,7 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         {stats.map(({ label, value, icon: Icon }) => (
           <div key={label} className="card p-5">
-            <Icon className="h-5 w-5 text-gold" />
+            <Icon className="h-5 w-5 text-accent" />
             <p className="font-display mt-3 text-3xl">{value}</p>
             <p className="text-xs text-slate">{label}</p>
           </div>
@@ -30,7 +30,7 @@ export default async function Dashboard() {
       <div className="card">
         <div className="flex items-center justify-between border-b border-line p-5">
           <h2 className="font-semibold">Recent enquiries</h2>
-          <Link href="/admin/enquiries" className="flex items-center gap-1 text-sm text-gold">All <ArrowRight className="h-4 w-4" /></Link>
+          <Link href="/admin/enquiries" className="flex items-center gap-1 text-sm text-accent">All <ArrowRight className="h-4 w-4" /></Link>
         </div>
         {recent.length ? (
           <ul className="divide-y divide-line">
@@ -41,7 +41,7 @@ export default async function Dashboard() {
                   <p className="text-xs text-slate">{e.property_title ?? "General enquiry"}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  {e.status === "new" && <span className="chip bg-gold text-white">New</span>}
+                  {e.status === "new" && <span className="chip bg-accent text-white">New</span>}
                   <span className="text-xs text-slate">{new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>
               </li>

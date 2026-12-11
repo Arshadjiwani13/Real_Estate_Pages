@@ -2,9 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { isDemoMode } from "./env";
 import { createClient } from "./supabase/server";
-import { demoEnquiries, demoProperties, demoSettings } from "./demo-data";
+import { demoEnquiries, demoProperties, demoRates, demoSettings } from "./demo-data";
 import { mainPrice } from "./format";
-import type { Enquiry, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
+import type { Enquiry, MarketRate, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
 
 const PROPERTY_SELECT = "*, property_images(*)";
 
@@ -77,6 +77,20 @@ export const getSettings = cache(async (): Promise<SiteSettings> => {
   return (data as SiteSettings) ?? demoSettings;
 });
 
+/** Ready Reckoner rates for the ticker. Returns [] if the table has not been created yet. */
+export const getVisibleRates = cache(async (): Promise<MarketRate[]> => {
+  if (isDemoMode) return demoRates;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("market_rates")
+    .select("*")
+    .eq("is_visible", true)
+    .order("display_order", { ascending: true })
+    .order("locality", { ascending: true });
+  if (error) return [];
+  return (data ?? []) as MarketRate[];
+});
+
 // ───────── Admin (RLS restricts these to the admin user) ─────────
 
 export async function getCurrentUser() {
@@ -116,4 +130,17 @@ export async function adminListEnquiries(): Promise<Enquiry[]> {
   const { data, error } = await supabase.from("enquiries").select("*").order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
   return (data ?? []) as Enquiry[];
+}
+
+/** `missing` is true when migration 0002 has not been run yet. */
+export async function adminListRates(): Promise<{ rates: MarketRate[]; missing: boolean }> {
+  if (isDemoMode) return { rates: demoRates, missing: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("market_rates")
+    .select("*")
+    .order("display_order", { ascending: true })
+    .order("locality", { ascending: true });
+  if (error) return { rates: [], missing: true };
+  return { rates: (data ?? []) as MarketRate[], missing: false };
 }

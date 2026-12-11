@@ -97,7 +97,7 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                         {r.cover ? <Image src={r.cover} alt="" fill sizes="64px" className="object-cover" /> : <ImageOff className="m-auto mt-3.5 h-5 w-5 text-slate" />}
                       </div>
                       <div className="min-w-0">
-                        <Link href={`/admin/properties/${r.id}`} className="line-clamp-1 font-medium hover:text-gold">{r.title}</Link>
+                        <Link href={`/admin/properties/${r.id}`} className="line-clamp-1 font-medium hover:text-accent">{r.title}</Link>
                         <p className="text-xs text-slate">
                           {CAT[r.category]} · {r.deal_type === "sale" ? "Sale" : "Rent"}{r.location && ` · ${r.location}`}
                         </p>
@@ -135,7 +135,7 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                   </td>
                   <td className="px-3 py-3 text-center">
                     <button aria-label="Featured" onClick={() => run(() => setFeatured(r.id, !r.is_featured))}>
-                      <Star className={`mx-auto h-5 w-5 ${r.is_featured ? "fill-gold text-gold" : "text-slate/50"}`} />
+                      <Star className={`mx-auto h-5 w-5 ${r.is_featured ? "fill-accent text-accent" : "text-slate/50"}`} />
                     </button>
                   </td>
                   <td className="px-4 py-3">

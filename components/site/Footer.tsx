@@ -12,7 +12,7 @@ export async function Footer() {
     <footer className="mt-24 bg-ink text-white/80">
       <div className="container-x grid gap-10 py-14 md:grid-cols-3">
         <div className="space-y-4">
-          <Logo name={s.brand_name} light />
+          <Logo name={s.brand_name} light size="lg" />
           {tagline && <p className="max-w-xs text-sm leading-relaxed text-white/60">{tagline}</p>}
         </div>
         <div>
@@ -32,19 +32,19 @@ export async function Footer() {
           <ul className="space-y-3 text-sm">
             {s.phone && (
               <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 text-gold" />
+                <Phone className="h-4 w-4 text-accent" />
                 <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="hover:text-white">{s.phone}</a>
               </li>
             )}
             {s.email && (
               <li className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 text-gold" />
+                <Mail className="h-4 w-4 text-accent" />
                 <a href={`mailto:${s.email}`} className="hover:text-white">{s.email}</a>
               </li>
             )}
             {s.office_address && (
               <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 text-gold" />
+                <MapPin className="mt-0.5 h-4 w-4 text-accent" />
                 <span>{s.office_address}</span>
               </li>
             )}

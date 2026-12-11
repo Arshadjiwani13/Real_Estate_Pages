@@ -96,7 +96,7 @@ function Check({ name, label, checked, onChange }: { name: string; label: string
         defaultChecked={onChange ? undefined : checked}
         checked={onChange ? checked : undefined}
         onChange={onChange ? (e) => onChange(e.target.checked) : undefined}
-        className="h-4 w-4 accent-[#0f1b2d]"
+        className="h-4 w-4 accent-[#141414]"
       />
       {label}
     </label>
@@ -168,7 +168,7 @@ export function PropertyForm({ property, priv }: { property?: Property; priv?: P
           <textarea name="description" rows={6} defaultValue={p?.description ?? ""} placeholder="Highlights, condition, connectivity, what makes it special…" className="input" />
         </Field>
         <div className="sm:col-span-2">
-          <button type="button" onClick={() => setShowHindi((v) => !v)} className="text-sm font-medium text-gold">
+          <button type="button" onClick={() => setShowHindi((v) => !v)} className="text-sm font-medium text-accent">
             {showHindi ? "− Hide Hindi text" : "+ Add Hindi title & description (optional)"}
           </button>
         </div>

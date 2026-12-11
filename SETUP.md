@@ -35,6 +35,13 @@ Enquiries are always saved in **Admin → Enquiries** even if email is not set u
 
 Buy e.g. `jiwaniproperties.in` from any registrar → Vercel **Project → Settings → Domains → Add** → follow the DNS instructions. Update `NEXT_PUBLIC_SITE_URL`.
 
+## Price ticker (Government Ready Reckoner rates)
+
+1. One-time: in Supabase **SQL Editor**, paste all of `supabase/migrations/0002_market_rates.sql` and click **Run**.
+2. In the site's **Admin → Market rates**, add a row per locality: flat rate and/or land rate per sq ft, and the rate year.
+3. Take the figures from the official Annual Statement of Rates on https://igrmaharashtra.gov.in (rates there are per sq m; divide by 10.764 for per sq ft).
+4. The ticker appears under the home-page banner once at least one visible row exists. Property pages in a matching locality also show the rate.
+
 ## Daily use
 
 1. `/admin/login` → **Add property** → fill title, category, sale/rent → **Save draft & add photos**.
