@@ -57,7 +57,10 @@ export async function getFeaturedProperties(limit = 6) {
   const all = await getPublishedProperties();
   const featured = all.filter((p) => p.is_featured && p.status !== "sold" && p.status !== "rented");
   const rest = all.filter((p) => !p.is_featured && p.status === "available");
-  return [...featured, ...rest].slice(0, limit);
+  // Available listings first; sold / rented ones only fill remaining slots (shown with a ribbon).
+  const picked = [...featured, ...rest];
+  const others = all.filter((p) => !picked.includes(p));
+  return [...picked, ...others].slice(0, limit);
 }
 
 export async function getPublishedBySlug(slug: string) {
