@@ -23,7 +23,7 @@ export function Logo({ name, light = false, size = "md" }: { name: string; light
   const second = rest.join(" ");
   const lg = size === "lg";
   return (
-    <Link href="/" aria-label={name} className={`group inline-flex items-center gap-2.5 ${light ? "text-white" : "text-ink"}`}>
+    <Link href="/" className={`group inline-flex items-center gap-2.5 ${light ? "text-white" : "text-ink"}`}>
       <LogoMark animate className={`${lg ? "h-12 w-12" : "h-9 w-9"} transition-transform duration-500 group-hover:-translate-y-0.5`} />
       <span className="flex items-center gap-2.5 leading-none" style={{ fontFamily: "var(--font-head)" }}>
         <span className={`${lg ? "text-[1.7rem]" : "text-[1.3rem]"} font-extrabold uppercase tracking-[0.01em]`}>{first}</span>

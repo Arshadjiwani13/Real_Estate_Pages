@@ -45,10 +45,10 @@ html[lang="hi"] .font-display { font-family: var(--font-deva); font-weight: 600;
 @utility btn-accent { @apply btn bg-accent text-white hover:bg-ink; }
 @utility btn-outline { @apply btn border border-ink/15 bg-white text-ink hover:border-ink; }
 @utility btn-ghost { @apply btn text-ink hover:bg-mist; }
-@utility btn-whatsapp { @apply btn bg-[#1fae5b] text-white hover:brightness-95; }
+@utility btn-whatsapp { @apply btn bg-[#15803d] text-white hover:brightness-95; }
 @utility input { @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate/70 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20; }
 @utility label { @apply mb-1.5 block text-xs font-medium tracking-wide text-slate uppercase; }
-@utility eyebrow { @apply text-xs font-semibold tracking-[0.2em] text-accent uppercase; }
+@utility eyebrow { @apply text-xs font-semibold tracking-[0.2em] text-[#bd3d26] uppercase; }
 @utility card { @apply rounded-2xl border border-line bg-white shadow-[var(--shadow-card)]; }
 @utility chip { @apply inline-flex items-center gap-1 rounded-full bg-mist px-2.5 py-1 text-xs font-medium text-ink; }
 

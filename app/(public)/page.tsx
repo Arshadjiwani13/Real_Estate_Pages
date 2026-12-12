@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Building2, FileCheck2, Home, LandPlot, Phone, Send, Sprout, BadgeIndianRupee } from "lucide-react";
@@ -5,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getFeaturedProperties, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
 import { isDemoMode } from "@/lib/env";
 import { coverImage } from "@/lib/format";
+import { SITE_URL } from "@/lib/env";
 import { CATEGORIES } from "@/lib/options";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { SearchBar } from "@/components/site/SearchBar";
@@ -15,6 +17,8 @@ import { LogoMark } from "@/components/site/Logo";
 
 const CAT_ICON = { residential: Home, commercial: Building2, plot: LandPlot, agricultural: Sprout };
 const WHY_ICON = [Send, FileCheck2, BadgeIndianRupee];
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const [{ t, locale }, featured, all, s, rates] = await Promise.all([
@@ -34,17 +38,29 @@ export default async function HomePage() {
   for (const r of rates) byCity.set(r.city, [...(byCity.get(r.city) ?? []), r]);
   const rateCities = [...byCity.entries()].sort(([a], [b]) => Number(b === "Pune") - Number(a === "Pune") || a.localeCompare(b));
 
+  const org = {
+    "@context": "https://schema.org",
+    "@type": "RealEstateAgent",
+    name: s.brand_name,
+    url: SITE_URL,
+    image: `${SITE_URL}/opengraph-image`,
+    areaServed: ["Pune", "Pimpri-Chinchwad", "Yavatmal"].map((name) => ({ "@type": "City", name })),
+    ...(s.phone ? { telephone: s.phone } : {}),
+    ...(s.email ? { email: s.email } : {}),
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }} />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="container-x grid items-center gap-10 pb-14 pt-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6 lg:pb-20 lg:pt-16">
           <div className="relative z-10">
-            <p className="eyebrow rise mb-6 flex items-center gap-3"><span className="h-px w-10 bg-accent" />{t.hero.eyebrow}</p>
-            <h1 className="font-display rise text-[clamp(2.5rem,5.6vw,5rem)] leading-[1.02]" style={{ ["--d" as string]: "0.08s" }}>
+            <p className="eyebrow mb-6 flex items-center gap-3"><span className="h-px w-10 bg-accent" />{t.hero.eyebrow}</p>
+            <h1 className="font-display text-[clamp(2.5rem,5.6vw,5rem)] leading-[1.02]">
               {t.hero.titleLead} <span className="text-accent">{t.hero.titleAccent}</span>
             </h1>
-            <p className="rise mt-7 max-w-lg text-lg leading-relaxed text-slate" style={{ ["--d" as string]: "0.16s" }}>{t.hero.sub}</p>
+            <p className="mt-7 max-w-lg text-lg leading-relaxed text-slate">{t.hero.sub}</p>
             <div className="rise mt-8 flex flex-wrap gap-3" style={{ ["--d" as string]: "0.24s" }}>
               <Link href="/properties" className="btn-primary px-6 py-3.5 text-base">{t.hero.browse} <ArrowRight className="h-4 w-4" /></Link>
               {wa && (

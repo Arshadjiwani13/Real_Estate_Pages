@@ -7,7 +7,11 @@ import { CATEGORIES } from "@/lib/options";
 import type { Category, DealType, PropertyFilters } from "@/lib/types";
 import { PropertyCard } from "@/components/property/PropertyCard";
 
-export const metadata: Metadata = { title: "Properties" };
+export const metadata: Metadata = {
+  title: "Flats, plots, land and commercial property for sale and rent in Pune & Yavatmal",
+  description: "Current list of flats, houses, plots, agricultural land, shops and offices for sale and rent in Pune and Yavatmal, with photos, area and price.",
+  alternates: { canonical: "/properties" },
+};
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;

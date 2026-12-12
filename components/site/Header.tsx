@@ -12,6 +12,7 @@ export async function Header() {
     { href: "/properties?deal=sale", label: t.nav.forSale },
     { href: "/properties?deal=rent", label: t.nav.forRent },
     { href: "/properties", label: t.nav.properties },
+    { href: "/stamp-duty-calculator", label: t.calc.nav },
     { href: "/about", label: t.nav.about },
     { href: "/contact", label: t.nav.contact },
   ];

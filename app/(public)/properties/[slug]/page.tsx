@@ -5,6 +5,7 @@ import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, FileText, MapPi
 import { getDictionary } from "@/lib/i18n/server";
 import { getPublishedBySlug, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
 import { SITE_URL } from "@/lib/env";
+import { seoDescription, seoTitle } from "@/lib/seo";
 import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, shareLines, sortedImages } from "@/lib/format";
 import { buildFacts, mapEmbed, youtubeEmbed } from "@/lib/facts";
 import { AMENITIES, optLabel, subTypeLabel } from "@/lib/options";
@@ -21,15 +22,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPublishedBySlug(slug);
   if (!p) return { title: "Not found" };
   const img = coverImage(p);
-  const where = [p.locality, p.city].filter(Boolean).join(", ");
-  const description = (p.description ?? "").slice(0, 160) || `${p.title}${where ? ` in ${where}` : ""}`;
+  const description = seoDescription(p);
+  const title = seoTitle(p);
   return {
-    title: p.title,
+    title,
     description,
     alternates: { canonical: `/properties/${p.slug}` },
     // Link-only listings must never reach search engines.
     robots: p.is_unlisted ? { index: false, follow: false } : undefined,
-    openGraph: { title: p.title, description, images: img ? [{ url: img }] : undefined, type: "article" },
+    openGraph: { title, description, url: `/properties/${p.slug}`, images: img ? [{ url: img }] : undefined, type: "article" },
   };
 }
 
@@ -68,9 +69,20 @@ export default async function PropertyPage({ params }: Props) {
     ...(where ? { contentLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: p.locality, addressRegion: p.city, addressCountry: "IN" } } } : {}),
   };
 
+  const crumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: s.brand_name, item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Properties", item: `${SITE_URL}/properties` },
+      { "@type": "ListItem", position: 3, name: p.title, item: url },
+    ],
+  };
+
   return (
     <article className="container-x py-8 lg:py-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      {!p.is_unlisted && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs).replace(/</g, "\\u003c") }} />}
       <Link href="/properties" className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> {t.property.backToList}
       </Link>

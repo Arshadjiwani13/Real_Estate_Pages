@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/data";
 import { EnquiryForm } from "@/components/property/EnquiryForm";
 import { ContactButtons } from "@/components/property/ContactButtons";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = { title: "Contact", description: "Contact Jiwani Properties about a property in Pune or Yavatmal, or to arrange a site visit.", alternates: { canonical: "/contact" } };
 
 export default async function ContactPage() {
   const [{ t }, s] = await Promise.all([getDictionary(), getSettings()]);

@@ -18,9 +18,14 @@ export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: `${s.brand_name} — Homes, land and commercial spaces`, template: `%s · ${s.brand_name}` },
+    title: { default: `${s.brand_name} — Flats, plots and commercial property in Pune & Yavatmal`, template: `%s · ${s.brand_name}` },
     description: s.tagline ?? "Selected homes, land and commercial spaces in Pune and Yavatmal.",
     openGraph: { siteName: s.brand_name, type: "website", locale: "en_IN" },
+    // Ownership codes from Google Search Console / Bing Webmaster Tools, set as environment variables.
+    verification: {
+      google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+      other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+    },
   };
 }
 

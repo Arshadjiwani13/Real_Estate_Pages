@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSettings } from "@/lib/data";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = { title: "About", description: "About Jiwani Properties: a small, regularly updated selection of homes, land and commercial spaces in Pune and Yavatmal.", alternates: { canonical: "/about" } };
 
 export default async function AboutPage() {
   const [{ t, locale }, s] = await Promise.all([getDictionary(), getSettings()]);

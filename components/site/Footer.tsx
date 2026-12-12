@@ -16,7 +16,7 @@ export async function Footer() {
           {tagline && <p className="max-w-xs text-sm leading-relaxed text-white/60">{tagline}</p>}
         </div>
         <div>
-          <h3 className="eyebrow mb-4">{t.footer.explore}</h3>
+          <h3 className="eyebrow mb-4 !text-[#ef8a74]">{t.footer.explore}</h3>
           <ul className="space-y-2.5 text-sm">
             {CATEGORIES.map((c) => (
               <li key={c}>
@@ -25,10 +25,11 @@ export async function Footer() {
                 </Link>
               </li>
             ))}
+            <li><Link className="hover:text-white" href="/stamp-duty-calculator">{t.calc.nav}</Link></li>
           </ul>
         </div>
         <div>
-          <h3 className="eyebrow mb-4">{t.footer.reach}</h3>
+          <h3 className="eyebrow mb-4 !text-[#ef8a74]">{t.footer.reach}</h3>
           <ul className="space-y-3 text-sm">
             {s.phone && (
               <li className="flex items-center gap-2.5">
