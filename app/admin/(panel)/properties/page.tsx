@@ -29,7 +29,7 @@ export default async function AdminProperties() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl">Properties</h1>
-          <p className="text-sm text-slate">All listings. Only those switched to <b>Visible</b> appear on the public site.</p>
+          <p className="text-sm text-slate">All listings. <b>Public</b> ones appear on the website; <b>Private link</b> ones open only for people you send the link to.</p>
         </div>
         <Link href="/admin/properties/new" className="btn-primary"><Plus className="h-4 w-4" /> Add property</Link>
       </div>

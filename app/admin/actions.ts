@@ -260,6 +260,40 @@ export async function setUnlisted(id: string, unlisted: boolean): Promise<Action
   return { ok: true };
 }
 
+export type Visibility = "hidden" | "private" | "public";
+
+/**
+ * One choice instead of two switches:
+ *  hidden  – nobody but the admin can open it
+ *  private – not on the website at all, but opens for anyone holding its link
+ *  public  – shown on the website
+ */
+export async function setVisibility(id: string, mode: Visibility): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("properties").select("*, property_images(id)").eq("id", id).single();
+  if (!p) return { error: "Property not found." };
+  if (mode === "hidden") {
+    const { error } = await supabase.from("properties").update({ is_published: false }).eq("id", id);
+    if (error) return { error: error.message };
+  } else {
+    const gaps = publishGaps(p, p.property_images?.length ?? 0);
+    if (gaps.length) return { error: `Add first: ${gaps.join(", ")}.` };
+    const patch: { is_published: boolean; is_unlisted: boolean; slug?: string } = { is_published: true, is_unlisted: mode === "private" };
+    // An unguessable ending, added once, so the private link cannot be worked out from the title.
+    if (mode === "private" && !/-x[a-z0-9]{7}$/.test(p.slug)) patch.slug = `${p.slug}-x${crypto.randomUUID().replace(/-/g, "").slice(0, 7)}`;
+    let { error } = await supabase.from("properties").update(patch).eq("id", id);
+    if (error && missingColumn(error.message)) {
+      if (mode === "private") return { error: NEEDS_0003 };
+      ({ error } = await supabase.from("properties").update({ is_published: true }).eq("id", id));
+    }
+    if (error) return { error: error.message };
+  }
+  refresh();
+  return { ok: true };
+}
+
 export async function setStatus(id: string, status: ListingStatus): Promise<ActionResult> {
   await requireAdmin();
   if (isDemoMode) return DEMO_ERR;

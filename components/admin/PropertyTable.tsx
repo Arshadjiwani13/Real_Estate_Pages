@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, ExternalLink, ImageOff, Pencil, Search, Star, Trash2 } from "lucide-react";
-import { deleteProperty, duplicateProperty, setFeatured, setPublished, setStatus, setDisplayOrder } from "@/app/admin/actions";
+import { deleteProperty, duplicateProperty, setFeatured, setStatus, setDisplayOrder, setVisibility, type Visibility } from "@/app/admin/actions";
 import type { Category, DealType, ListingStatus } from "@/lib/types";
-import { Toggle } from "./Toggle";
 
 export type Row = {
   id: string;
@@ -32,14 +31,14 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [q, setQ] = useState("");
-  const [view, setView] = useState<"all" | "live" | "hidden">("all");
+  const [view, setView] = useState<"all" | "live" | "private" | "hidden">("all");
   const [msg, setMsg] = useState<string | null>(null);
 
   const list = useMemo(
     () =>
       rows.filter(
         (r) =>
-          (view === "all" || (view === "live" ? r.is_published : !r.is_published)) &&
+          (view === "all" || (view === "live" ? r.is_published && !r.is_unlisted : view === "private" ? r.is_published && r.is_unlisted : !r.is_published)) &&
           (!q || `${r.title} ${r.location}`.toLowerCase().includes(q.toLowerCase())),
       ),
     [rows, q, view],
@@ -64,9 +63,9 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or location" className="input pl-9" />
         </div>
         <div className="flex rounded-full bg-mist p-1 text-xs font-medium">
-          {(["all", "live", "hidden"] as const).map((v) => (
+          {(["all", "live", "private", "hidden"] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`rounded-full px-3 py-1.5 capitalize ${view === v ? "bg-white shadow-sm" : "text-slate"}`}>
-              {v === "live" ? "Visible" : v}
+              {v === "live" ? "Public" : v}
             </button>
           ))}
         </div>
@@ -84,7 +83,7 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                 <th className="px-3 py-3 font-medium">Price</th>
                 <th className="px-3 py-3 font-medium">Status</th>
                 <th className="px-3 py-3 font-medium" title="Lower numbers appear first">Order</th>
-                <th className="px-3 py-3 text-center font-medium">Visible</th>
+                <th className="px-3 py-3 text-center font-medium">Who can see</th>
                 <th className="px-3 py-3 text-center font-medium">Featured</th>
                 <th className="px-4 py-3 text-right font-medium">Actions</th>
               </tr>
@@ -101,7 +100,7 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                         <Link href={`/admin/properties/${r.id}`} className="line-clamp-1 font-medium hover:text-accent">{r.title}</Link>
                         <p className="text-xs text-slate">
                           {CAT[r.category]} · {r.deal_type === "sale" ? "Sale" : "Rent"}{r.location && ` · ${r.location}`}
-                          {r.is_unlisted && <span className="ml-1.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-white">Link-only</span>}
+                          {r.is_unlisted && <span className="ml-1.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-white">Private link</span>}
                         </p>
                       </div>
                     </div>
@@ -128,12 +127,16 @@ export function PropertyTable({ rows }: { rows: Row[] }) {
                     />
                   </td>
                   <td className="px-3 py-3 text-center">
-                    <Toggle
-                      checked={r.is_published}
-                      label="Visible on site"
+                    <select
+                      value={!r.is_published ? "hidden" : r.is_unlisted ? "private" : "public"}
                       title={!r.is_published && r.gaps.length ? `Needs: ${r.gaps.join(", ")}` : undefined}
-                      onChange={(v) => run(() => setPublished(r.id, v))}
-                    />
+                      onChange={(e) => run(() => setVisibility(r.id, e.target.value as Visibility))}
+                      className="rounded-md border border-line bg-white px-2 py-1 text-xs"
+                    >
+                      <option value="hidden">Hidden</option>
+                      <option value="private">Private link</option>
+                      <option value="public">Public</option>
+                    </select>
                   </td>
                   <td className="px-3 py-3 text-center">
                     <button aria-label="Featured" onClick={() => run(() => setFeatured(r.id, !r.is_featured))}>

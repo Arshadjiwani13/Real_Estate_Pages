@@ -22,7 +22,7 @@ export default async function EditProperty({ params, searchParams }: { params: P
       <p className="mb-6 text-sm text-slate">Last updated {new Date(p.updated_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
       {created && (
         <p className="mb-6 flex items-center gap-2 rounded-xl bg-success/10 p-3 text-sm text-success">
-          <CheckCircle2 className="h-4 w-4" /> Draft saved. Add photos on the right, then switch on “Visible on website”.
+          <CheckCircle2 className="h-4 w-4" /> Draft saved. Add photos on the right, then choose “Private link” or “Public” under “Who can see this property”.
         </p>
       )}
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">

@@ -55,7 +55,7 @@ A locality has several zones with different rates; use the zone that best repres
 
 ## Sharing and discretion
 
-- **Link-only** (edit page of a property): the listing leaves every list, the sitemap and Google, and gets a new private link. Use **Copy private link** to send it.
+- **Who can see this property** (edit page, or the Properties list): **Hidden** (only you), **Private link** (not on the website, sitemap or Google; opens only for people you send the link to) or **Public**. Use **Copy link** to send a private link.
 - **Sold / rented listings** leave the website automatically after the number of days set in **Site settings** (default 30; 0 keeps them).
 - Each property page has **Share on WhatsApp** and a printable **One-page sheet** (contact details can be hidden before printing).
 - Enquiries from people who tick **I am a broker / agent** carry a label in **Admin → Enquiries**.
@@ -65,7 +65,7 @@ A locality has several zones with different rates; use the zone that best repres
 
 1. `/admin/login` → **Add property** → fill title, category, sale/rent → **Save draft & add photos**.
 2. Upload photos (first one becomes the cover; reorder or change cover anytime).
-3. Switch on **Visible on website**. If something required is missing, the panel lists exactly what.
+3. Under **Who can see this property**, choose **Private link** or **Public**. If something required is missing, the panel lists exactly what.
 4. Star a listing to **feature** it on the home page. Use **Order** in the list to control sequence (lower first).
 5. When a deal closes, set status to **Sold / Rented** (shown with a ribbon) or simply switch the listing to hidden.
 
