@@ -653,8 +653,8 @@ export async function fetchOfficialRate(name: string): Promise<OfficialRateResul
   return saveOfficialRate({ district: "Pune", taluka: loc.taluka, village: loc.village, match: loc.match, city: "Pune", locality: loc.name });
 }
 
-const YAVATMAL_SPELLINGS = ["Yavatmal", "Yawatmal"];
-const YAVATMAL_NAME = /यवतमाळ|यवतमाल|yavatmal|yawatmal/i;
+const YAVATMAL_SPELLINGS = ["Yavatmal", "Yawatmal", "Yeotmal", "Yavatmaal", "YAVATMAL", "यवतमाळ"];
+const YAVATMAL_NAME = /यवतमाळ|यवतमाल|yavatm|yawatm|yeotm|yevatm/i;
 
 export type OfficialPlaces = ActionResult & { district?: string; taluka?: string; places?: { value: string; text: string }[] };
 
@@ -675,6 +675,6 @@ export async function fetchYavatmalRate(district: string, taluka: string, villag
   await requireAdmin();
   if (isDemoMode) return DEMO_ERR;
   const locality = name.trim().slice(0, 80);
-  if (!YAVATMAL_SPELLINGS.includes(district) || !/^[\w-]{1,12}$/.test(taluka) || !/^[\w-]{1,12}$/.test(village) || !locality) return { error: "Invalid place." };
+  if (!(YAVATMAL_SPELLINGS.includes(district) || (district.length <= 40 && YAVATMAL_NAME.test(district))) || !/^[\w-]{1,12}$/.test(taluka) || !/^[\w-]{1,12}$/.test(village) || !locality) return { error: "Invalid place." };
   return saveOfficialRate({ district, taluka, village, city: "Yavatmal", locality });
 }

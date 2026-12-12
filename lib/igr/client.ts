@@ -146,7 +146,19 @@ const realOptions = (html: string, name: string) =>
  */
 export async function listTalukaPlaces(districts: string[], talukaName: RegExp) {
   let seen = "";
+  // The page takes the district by name. Its own (disabled) district list shows how it spells each one,
+  // so read that from the Pune page and try those spellings as well.
+  const tried: string[] = [];
+  let listed: string[] = [];
+  try {
+    const home = await openPage();
+    const opts = selectOptions(home.html, FIELD.district);
+    listed = opts.map((o) => o.text);
+    for (const o of opts) if (talukaName.test(o.text) || talukaName.test(o.value)) districts = [o.text, o.value, ...districts];
+  } catch {}
+  districts = [...new Set(districts.filter(Boolean))];
   for (const district of districts) {
+    tried.push(district);
     let page = await openPage(district);
     if (page.status !== 200) { seen = `the official site answered ${page.status}`; continue; }
     const talukas = realOptions(page.html, FIELD.taluka);
@@ -157,5 +169,5 @@ export async function listTalukaPlaces(districts: string[], talukaName: RegExp) 
     if (!places.length) { seen = "the taluka was found but no places were listed under it"; continue; }
     return { district, taluka: taluka.value, talukaText: taluka.text, places };
   }
-  throw new Error(seen || "not found");
+  throw new Error(`${seen || "not found"}; spellings tried: ${tried.join(", ")}; districts on the page: ${listed.slice(0, 45).join(", ") || "none"}`);
 }
