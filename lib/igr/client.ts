@@ -87,7 +87,11 @@ const money = (s: string) => {
 
 /** Rows of the sub-zone rate table on the current page (open land and residential flat columns). */
 export function parseZones(html: string): Zone[] {
-  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => cellText(c[1])));
+  // The rate table sits inside layout tables, so cut at every row start rather than pairing <tr> with </tr>.
+  const rows = html
+    .split(/<tr[^>]*>/i)
+    .slice(1)
+    .map((chunk) => [...chunk.split(/<\/tr>/i)[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => cellText(c[1])));
   const head = rows.find((r) => r.includes("खुली जमीन") && r.includes("निवासी सदनिका"));
   if (!head) return [];
   const iLand = head.indexOf("खुली जमीन");
