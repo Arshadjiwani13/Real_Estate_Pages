@@ -113,28 +113,38 @@ export function parseZones(html: string): Zone[] {
   return out;
 }
 
+/** Heading rows of the data tables on the page, as short text. */
+const tableHeads = (html: string) =>
+  html.split(/<tr[^>]*>/i).slice(1)
+    .map((chunk) => [...chunk.split(/<\/tr>/i)[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((c) => cellText(c[1])).filter(Boolean))
+    .filter((r) => r.length >= 3)
+    .slice(0, 2)
+    .map((r) => r.join(" | ").slice(0, 300))
+    .join(" // ");
+
 const pageLinks = (html: string) =>
   [...decode(html).matchAll(/__doPostBack\('([^']+)','Page\$(\d+)'\)/g)].map((m) => ({ target: m[1], page: Number(m[2]) }));
 
 /** All sub-zones of one village / city division, following the table's page links. */
-export async function fetchVillageZones(taluka: string, village: string, district = "Pune"): Promise<{ zones: Zone[]; year: string; pages: number }> {
+export async function fetchVillageZones(taluka: string, village: string, district = "Pune"): Promise<{ zones: Zone[]; year: string; pages: number; seen: string }> {
   let page = await openPage(district);
   if (page.status !== 200) throw new Error(`Official site answered ${page.status}`);
   const year = selected(page.html, FIELD.year) ?? "";
   page = await postback(page, FIELD.taluka, { [FIELD.taluka]: taluka });
   page = await postback(page, FIELD.village, { [FIELD.village]: village });
   const zones = new Map<string, Zone>();
-  const seen = new Set<number>([1]);
+  const seenPages = new Set<number>([1]);
   const add = (html: string) => parseZones(html).forEach((z) => zones.set(`${z.zone}|${z.description}`, z));
   add(page.html);
+  const seen = tableHeads(page.html);
   for (let guard = 0; guard < 60; guard++) {
-    const next = pageLinks(page.html).filter((l) => !seen.has(l.page)).sort((a, b) => a.page - b.page)[0];
+    const next = pageLinks(page.html).filter((l) => !seenPages.has(l.page)).sort((a, b) => a.page - b.page)[0];
     if (!next) break;
-    seen.add(next.page);
+    seenPages.add(next.page);
     page = await postback(page, next.target, {}, `Page$${next.page}`);
     add(page.html);
   }
-  return { zones: [...zones.values()], year, pages: seen.size };
+  return { zones: [...zones.values()], year, pages: seenPages.size, seen };
 }
 
 const realOptions = (html: string, name: string) =>

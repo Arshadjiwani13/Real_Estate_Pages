@@ -11,6 +11,7 @@ import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
 import { fetchVillageZones, listTalukaPlaces } from "@/lib/igr/client";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
+import { englishPlaceName, hasDevanagari } from "@/lib/translit";
 
 export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
 
@@ -615,16 +616,17 @@ export type OfficialRateResult = ActionResult & { flat?: number | null; land?: n
 
 /** Reads one place's sub-zone rates from the official page and stores their median for that locality. */
 async function saveOfficialRate(o: { district: string; taluka: string; village: string; match?: string; city: string; locality: string }): Promise<OfficialRateResult> {
-  let summary, year: string;
+  let summary, year: string, seen = "";
   try {
     const res = await fetchVillageZones(o.taluka, o.village, o.district);
+    seen = res.seen;
     summary = summarise(res.zones, o.match);
     year = yearLabel(res.year);
   } catch (e) {
     return { error: `Official site did not answer (${e instanceof Error ? e.message : "error"}). Try again.` };
   }
   if (!summary.zones || (summary.flat_rate_sqft == null && summary.land_rate_sqft == null)) {
-    return { error: "No per-square-metre zone rates on the official page for this place (villages are usually rated per hectare)." };
+    return { error: `No per-square-metre zone rates on the official page for this place (villages are usually rated per hectare). Table shown: ${seen || "none"}` };
   }
   const row = {
     flat_rate_sqft: summary.flat_rate_sqft,
@@ -677,4 +679,27 @@ export async function fetchYavatmalRate(district: string, taluka: string, villag
   const locality = name.trim().slice(0, 80);
   if (!(YAVATMAL_SPELLINGS.includes(district) || (district.length <= 40 && YAVATMAL_NAME.test(district))) || !/^[\w-]{1,12}$/.test(taluka) || !/^[\w-]{1,12}$/.test(village) || !locality) return { error: "Invalid place." };
   return saveOfficialRate({ district, taluka, village, city: "Yavatmal", locality });
+}
+
+/** Rewrites locality names saved in Marathi script into English spelling. Names can still be edited by hand afterwards. */
+export async function englishRateNames(): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("market_rates").select("id, city, locality");
+  if (error) return { error: error.message };
+  const taken = new Set((data ?? []).map((r) => `${r.city}|${r.locality}`.toLowerCase()));
+  let changed = 0, skipped = 0;
+  for (const r of data ?? []) {
+    if (!hasDevanagari(r.locality)) continue;
+    const name = englishPlaceName(r.locality).slice(0, 80);
+    const key = `${r.city}|${name}`.toLowerCase();
+    if (!name || hasDevanagari(name) || taken.has(key)) { skipped++; continue; }
+    const { error: e } = await supabase.from("market_rates").update({ locality: name }).eq("id", r.id);
+    if (e) return { error: e.message };
+    taken.add(key);
+    changed++;
+  }
+  refresh();
+  return { ok: true, message: `${changed} name${changed === 1 ? "" : "s"} converted${skipped ? `, ${skipped} left as is` : ""}.` };
 }

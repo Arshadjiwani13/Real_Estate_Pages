@@ -1,10 +1,11 @@
 "use client";
 import { startTransition, useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ClipboardPaste, CloudDownload, Download, Eye, EyeOff, Loader2, Pencil, Plus, Save, Trash2, X, XCircle } from "lucide-react";
-import { deleteRate, fetchOfficialRate, fetchYavatmalRate, importRates, listYavatmalPlaces, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
+import { CheckCircle2, ClipboardPaste, CloudDownload, Download, Eye, EyeOff, Languages, Loader2, Pencil, Plus, Save, Trash2, X, XCircle } from "lucide-react";
+import { deleteRate, englishRateNames, fetchOfficialRate, fetchYavatmalRate, importRates, listYavatmalPlaces, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import type { MarketRate } from "@/lib/types";
+import { englishPlaceName, hasDevanagari } from "@/lib/translit";
 
 const inr = (n: number | null) => (n == null ? "—" : "₹" + new Intl.NumberFormat("en-IN").format(n));
 
@@ -300,7 +301,7 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
     if (res.ok && res.places && res.district && res.taluka) {
       setSrc({ district: res.district, taluka: res.taluka });
       setPlaces(res.places);
-      setNames(Object.fromEntries(res.places.map((p) => [p.value, p.text])));
+      setNames(Object.fromEntries(res.places.map((p) => [p.value, englishPlaceName(p.text)])));
       setPicked(new Set(res.places.filter((p) => IS_TOWN.test(p.text)).map((p) => p.value)));
     } else setErr(res.error ?? "Could not read the list.");
     setBusy(null);
@@ -335,8 +336,8 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
         <div>
           <p className="font-semibold">Fetch Yavatmal rates</p>
           <p className="mt-1 text-xs leading-relaxed text-slate">
-            Reads the list of places under Yavatmal taluka from the IGR Maharashtra e-ASR page. Tick the ones you want, correct the name that will be shown on the website,
-            then fetch. Each ticked place is saved under city <b>Yavatmal</b> as the median of its official zones. Places rated per hectare (most villages) have no flat rate and are skipped with a note.
+            Reads the list of places under Yavatmal taluka from the IGR Maharashtra e-ASR page. The list is every place the official page has for the taluka; the Yavatmal town divisions come pre-ticked, and <b>Tick shown</b> selects all the rest.
+            Names are converted to English automatically (the official Marathi name stays beside each box); correct any spelling, then fetch. Each ticked place is saved under city <b>Yavatmal</b> as the median of its official zones. Places rated per hectare (most villages) have no flat rate and are skipped with a note.
           </p>
         </div>
         <button type="button" onClick={onDone} disabled={busy != null} className="btn-ghost shrink-0"><X className="h-4 w-4" /> Close</button>
@@ -351,6 +352,8 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${places.length} places`} className="input max-w-xs py-1.5 text-sm" />
             <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set(shown.map((p) => p.value)))}>Tick shown</button>
             <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set())}>Untick all</button>
+            <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setNames(Object.fromEntries(places.map((p) => [p.value, englishPlaceName(p.text)])))}>English names</button>
+            <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setNames(Object.fromEntries(places.map((p) => [p.value, p.text])))}>Official Marathi names</button>
           </div>
           <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-2">
             {shown.map((p) => {
@@ -419,6 +422,9 @@ export function RatesManager({ rates }: { rates: MarketRate[] }) {
           <button onClick={() => setEditing("yavatmal")} className="btn-primary"><CloudDownload className="h-4 w-4" /> Fetch Yavatmal rates</button>
           <button onClick={() => setEditing("bulk")} className="btn-outline"><ClipboardPaste className="h-4 w-4" /> Import from a sheet</button>
           <button onClick={() => setEditing("new")} className="btn-outline"><Plus className="h-4 w-4" /> Add one locality</button>
+          {rates.some((r) => hasDevanagari(r.locality)) && (
+            <button disabled={pending} onClick={() => start(async () => { const r = await englishRateNames(); setErr(r.error ?? r.message ?? null); router.refresh(); })} className="btn-outline"><Languages className="h-4 w-4" /> Convert names to English</button>
+          )}
           {rates.length > 0 && (
             <>
               <button disabled={pending} onClick={() => start(async () => { const r = await setAllRatesVisible(true); setErr(r.error ?? null); router.refresh(); })} className="btn-ghost"><Eye className="h-4 w-4" /> Show all</button>
