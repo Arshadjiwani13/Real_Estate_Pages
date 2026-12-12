@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, Copy, ExternalLink, Trash2 } from "lucide-react";
 import { deleteProperty, setFeatured, setPublished, setUnlisted } from "@/app/admin/actions";
+import { SITE_URL } from "@/lib/env";
 import { Toggle } from "./Toggle";
 
 export function PublishPanel({
@@ -71,18 +72,28 @@ export function PublishPanel({
         </div>
         <Toggle checked={unlisted} disabled={pending} onChange={(v) => run(() => setUnlisted(id, v))} label="Link-only" />
       </div>
-      {published && (
-        <button
-          type="button"
-          className="btn-outline w-full py-2 text-xs"
-          onClick={async () => {
-            await navigator.clipboard.writeText(`${window.location.origin}/properties/${slug}`);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }}
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Link copied" : unlisted ? "Copy private link" : "Copy link"}
-        </button>
+      {(published || unlisted) && (
+        <div className={`rounded-xl border p-3 ${unlisted ? "border-accent bg-accent-soft" : "border-line bg-mist/50"}`}>
+          <p className="text-xs font-semibold">{unlisted ? "Private link to share" : "Link to this property"}</p>
+          <p className="mt-1 select-all break-all rounded-md bg-white px-2 py-1.5 font-mono text-[11px] leading-snug">{`${SITE_URL}/properties/${slug}`}</p>
+          {published ? (
+            <button
+              type="button"
+              className="btn-primary mt-2 w-full py-2 text-xs"
+              onClick={async () => {
+                await navigator.clipboard.writeText(`${SITE_URL}/properties/${slug}`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Link copied" : "Copy link"}
+            </button>
+          ) : (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-danger">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> This link does not open yet. Switch on “Visible on website” above to activate it — the property still stays out of every public list.
+            </p>
+          )}
+        </div>
       )}
       <div>
         <div className="mb-1 flex justify-between text-xs"><span className="font-medium">Listing completeness</span><span className="text-slate">{score}%</span></div>
