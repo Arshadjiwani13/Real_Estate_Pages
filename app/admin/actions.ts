@@ -8,6 +8,9 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { draftSchema, publishGaps } from "@/lib/validation";
 import { slugify } from "@/lib/format";
 import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
+import { fetchVillageZones } from "@/lib/igr/client";
+import { IGR_LOCALITIES } from "@/lib/igr/localities";
+import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
 
 export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
 
@@ -606,4 +609,44 @@ export async function setAllRatesVisible(visible: boolean): Promise<ActionResult
   if (error) return { error: error.message };
   refresh();
   return { ok: true };
+}
+
+export type OfficialRateResult = ActionResult & { flat?: number | null; land?: number | null; zones?: number; year?: string };
+
+/**
+ * Reads one locality's sub-zone rates from the official IGR Maharashtra e-ASR page and stores the
+ * median as that locality's ticker rate. Called once per locality so each request stays short.
+ */
+export async function fetchOfficialRate(name: string): Promise<OfficialRateResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const loc = IGR_LOCALITIES.find((l) => l.name === name);
+  if (!loc) return { error: "Unknown locality." };
+  let summary, year: string;
+  try {
+    const res = await fetchVillageZones(loc.taluka, loc.village);
+    summary = summarise(res.zones, loc.match);
+    year = yearLabel(res.year);
+  } catch (e) {
+    return { error: `Official site did not answer (${e instanceof Error ? e.message : "error"}). Try again.` };
+  }
+  if (!summary.zones || (summary.flat_rate_sqft == null && summary.land_rate_sqft == null)) {
+    return { error: "No sub-zone rates found on the official page." };
+  }
+  const row = {
+    flat_rate_sqft: summary.flat_rate_sqft,
+    land_rate_sqft: summary.land_rate_sqft,
+    rate_year: year,
+    zone_ref: summaryNote(summary),
+    updated_at: new Date().toISOString(),
+  };
+  const supabase = await createClient();
+  const { data: existing, error: readErr } = await supabase.from("market_rates").select("id").ilike("city", "Pune").ilike("locality", loc.name).limit(1);
+  if (readErr) return { error: missingColumn(readErr.message) ? NEEDS_0003 : readErr.message };
+  const { error } = existing?.length
+    ? await supabase.from("market_rates").update(row).eq("id", existing[0].id)
+    : await supabase.from("market_rates").insert({ ...row, city: "Pune", locality: loc.name, is_visible: true, display_order: 0 });
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true, flat: summary.flat_rate_sqft, land: summary.land_rate_sqft, zones: summary.zones, year };
 }

@@ -1,8 +1,9 @@
 "use client";
 import { startTransition, useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardPaste, Download, Eye, EyeOff, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
-import { deleteRate, importRates, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
+import { CheckCircle2, ClipboardPaste, CloudDownload, Download, Eye, EyeOff, Loader2, Pencil, Plus, Save, Trash2, X, XCircle } from "lucide-react";
+import { deleteRate, fetchOfficialRate, importRates, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
+import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import type { MarketRate } from "@/lib/types";
 
 const inr = (n: number | null) => (n == null ? "—" : "₹" + new Intl.NumberFormat("en-IN").format(n));
@@ -185,9 +186,100 @@ function BulkImport({ onDone }: { onDone: () => void }) {
   );
 }
 
+type FetchState = { status: "waiting" | "working" | "done" | "failed"; text?: string };
+
+/** Pulls rates straight from the official e-ASR page, one locality after another. */
+function OfficialFetch({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(IGR_LOCALITIES.map((l) => l.name)));
+  const [state, setState] = useState<Record<string, FetchState>>({});
+  const [running, setRunning] = useState(false);
+  const total = picked.size;
+  const finished = Object.values(state).filter((s) => s.status === "done" || s.status === "failed").length;
+  const failed = Object.values(state).filter((s) => s.status === "failed").length;
+
+  const run = async () => {
+    setRunning(true);
+    const names = IGR_LOCALITIES.map((l) => l.name).filter((n) => picked.has(n));
+    setState(Object.fromEntries(names.map((n) => [n, { status: "waiting" }])));
+    for (const name of names) {
+      setState((s) => ({ ...s, [name]: { status: "working" } }));
+      let res: Awaited<ReturnType<typeof fetchOfficialRate>>;
+      try {
+        res = await fetchOfficialRate(name);
+      } catch {
+        res = { error: "Request failed. Try again." };
+      }
+      setState((s) => ({
+        ...s,
+        [name]: res.ok
+          ? { status: "done", text: `${res.zones} zones · flat ${inr(res.flat ?? null)} · land ${inr(res.land ?? null)} per sq ft · ${res.year}` }
+          : { status: "failed", text: res.error },
+      }));
+    }
+    setRunning(false);
+    router.refresh();
+  };
+
+  return (
+    <div className="card space-y-4 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-semibold">Fetch official rates</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate">
+            Reads the current Annual Statement of Rates from the IGR Maharashtra e-ASR page for each ticked locality and saves one figure per locality:
+            the <b>median of its official sub-zones</b> that carry a residential flat rate, converted to ₹ per sq ft. The lowest and highest zone are kept alongside.
+            Run it again after each yearly revision (normally 1 April). It takes about 5–10 seconds per locality.
+          </p>
+        </div>
+        <button type="button" onClick={onDone} disabled={running} className="btn-ghost shrink-0"><X className="h-4 w-4" /> Close</button>
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs">
+        <button type="button" disabled={running} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set(IGR_LOCALITIES.map((l) => l.name)))}>Tick all</button>
+        <button type="button" disabled={running} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set())}>Untick all</button>
+      </div>
+      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        {IGR_LOCALITIES.map((l) => {
+          const s = state[l.name];
+          return (
+            <li key={l.name} className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 accent-[#141414]"
+                disabled={running}
+                checked={picked.has(l.name)}
+                onChange={(e) => setPicked((prev) => { const n = new Set(prev); if (e.target.checked) n.add(l.name); else n.delete(l.name); return n; })}
+              />
+              <span className="min-w-0">
+                <span className="font-medium">{l.name}</span>
+                {s?.status === "working" && <Loader2 className="ml-2 inline h-3.5 w-3.5 animate-spin text-slate" />}
+                {s?.status === "done" && <CheckCircle2 className="ml-2 inline h-3.5 w-3.5 text-success" />}
+                {s?.status === "failed" && <XCircle className="ml-2 inline h-3.5 w-3.5 text-danger" />}
+                {s?.text && <span className={`block text-[11px] ${s.status === "failed" ? "text-danger" : "text-slate"}`}>{s.text}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={running || total === 0} onClick={run} className="btn-primary">
+          {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
+          {running ? `Fetching ${finished} of ${total}…` : `Fetch ${total} localit${total === 1 ? "y" : "ies"}`}
+        </button>
+        {running && <p className="text-xs text-slate">Keep this page open until it finishes.</p>}
+        {!running && finished > 0 && (
+          <p className={`text-sm ${failed ? "text-danger" : "text-success"}`}>
+            Finished: {finished - failed} saved{failed ? `, ${failed} failed (see the notes above; you can run those again)` : ". The table below and the home-page ticker are updated"}.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function RatesManager({ rates }: { rates: MarketRate[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<string | "new" | "bulk" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "bulk" | "official" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -196,9 +288,12 @@ export function RatesManager({ rates }: { rates: MarketRate[] }) {
         <RateForm onDone={() => setEditing(null)} />
       ) : editing === "bulk" ? (
         <BulkImport onDone={() => setEditing(null)} />
+      ) : editing === "official" ? (
+        <OfficialFetch onDone={() => setEditing(null)} />
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setEditing("bulk")} className="btn-primary"><ClipboardPaste className="h-4 w-4" /> Import from a sheet</button>
+          <button onClick={() => setEditing("official")} className="btn-primary"><CloudDownload className="h-4 w-4" /> Fetch official rates</button>
+          <button onClick={() => setEditing("bulk")} className="btn-outline"><ClipboardPaste className="h-4 w-4" /> Import from a sheet</button>
           <button onClick={() => setEditing("new")} className="btn-outline"><Plus className="h-4 w-4" /> Add one locality</button>
           {rates.length > 0 && (
             <>

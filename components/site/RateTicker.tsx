@@ -15,7 +15,7 @@ export type RateLabels = {
 };
 
 const inr = (n: number) => "₹" + new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(n);
-export const IGR_URL = "https://igrmaharashtra.gov.in";
+export const IGR_URL = "https://easr.igrmaharashtra.gov.in/eASRCommon.aspx?hDistName=Pune";
 
 export function RateTicker({ rates, labels }: { rates: MarketRate[]; labels: RateLabels }) {
   const [active, setActive] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export function RateTicker({ rates, labels }: { rates: MarketRate[]; labels: Rat
                         )}
                       </dl>
                       <p className="mt-3 border-t border-line pt-2 text-[11px] leading-snug text-slate">
-                        {labels.yearText[k]}. {labels.note}{" "}
+                        {labels.yearText[k]}. {r.zone_ref?.startsWith("Median") ? `${r.zone_ref}. ` : ""}{labels.note}{" "}
                         <a href={IGR_URL} target="_blank" rel="noopener noreferrer" className="underline">{labels.source}</a>
                       </p>
                     </div>

@@ -1,16 +1,19 @@
 import { adminListRates } from "@/lib/data";
 import { RatesManager } from "@/components/admin/RatesManager";
 
+// Fetching a locality walks several pages of the official site.
+export const maxDuration = 60;
+
 export default async function RatesPage() {
   const { rates, missing } = await adminListRates();
   return (
     <div className="max-w-4xl">
       <h1 className="font-display text-3xl">Market rates</h1>
       <p className="mb-6 text-sm leading-relaxed text-slate">
-        Government Ready Reckoner rates shown in the price ticker on the home page. The official figures are published by{" "}
-        <a href="https://igrmaharashtra.gov.in" target="_blank" rel="noopener noreferrer" className="underline">IGR Maharashtra</a>{" "}
-        (Annual Statement of Rates, e-ASR) once a year, zone by zone, with no downloadable file — so the quickest route is to note them in a sheet once and import the whole sheet here.
-        A locality usually has several zones; enter the zone that best represents it and keep its number in the Zone column. The ticker stays hidden until at least one visible row exists.
+        Government Ready Reckoner rates shown in the price ticker on the home page. <b>Fetch official rates</b> reads them directly from the{" "}
+        <a href="https://easr.igrmaharashtra.gov.in/eASRCommon.aspx?hDistName=Pune" target="_blank" rel="noopener noreferrer" className="underline">IGR Maharashtra e-ASR page</a>{" "}
+        for the major Pune and Pimpri-Chinchwad localities. A locality has many official sub-zones, so the ticker shows their median, with the lowest and highest zone alongside.
+        Other places can be added by hand or imported from a sheet. The ticker stays hidden until at least one visible row exists.
       </p>
       {missing ? (
         <div className="card p-6 text-sm">

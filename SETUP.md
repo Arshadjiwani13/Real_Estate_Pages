@@ -42,16 +42,16 @@ It is safe to run more than once and already includes `0002`, so a fresh setup n
 
 ## Price ticker (Government Ready Reckoner rates)
 
-The government publishes these rates once a year on the IGR Maharashtra e-ASR page, zone by zone, without a downloadable file,
-and the site is not reachable from servers outside India. So rates are loaded in bulk from a sheet instead of one by one:
+**Admin → Market rates → Fetch official rates** reads the current Annual Statement of Rates straight from the
+IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and fills the ticker. No typing is needed.
 
-1. **Admin → Market rates → Import from a sheet → Download Pune template** (42 localities, names only).
-2. Fill the flat and land rate per square metre for the localities you want (leave the rest blank) and, optionally, the zone number.
-3. Copy the rows from Excel / Google Sheets, paste them into the box, check the preview and click **Import**.
-   Per-square-metre figures are converted to per square foot automatically. Existing localities are updated, new ones added.
-4. Repeat once a year after the April revision. **Show all / Hide all** switches the whole ticker on or off.
-
-A locality has several zones with different rates; use the zone that best represents it. Never load figures from property portals as government rates.
+- Each locality has many official sub-zones. The ticker shows the **median** of the zones that carry a residential flat rate
+  (per sq m, converted to per sq ft) and keeps the lowest and highest zone alongside.
+- Run it again after the yearly revision (normally 1 April). Existing rows are updated, not duplicated.
+- The official site only answers servers in India, which is why `vercel.json` runs the site's functions in Mumbai (`bom1`). Keep that setting.
+- Places not on the list (for example Yavatmal, or Hinjewadi, which uses a different rural table) can be added by hand with
+  **Add one locality** or in bulk with **Import from a sheet**.
+- **Show all / Hide all** switches the whole ticker on or off. Never load figures from property portals as government rates.
 
 ## Sharing and discretion
 
