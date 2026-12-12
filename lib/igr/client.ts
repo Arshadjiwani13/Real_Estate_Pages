@@ -4,14 +4,15 @@ import "server-only";
  * Minimal client for the official IGR Maharashtra e-ASR page (an ASP.NET WebForms page):
  * open it, then replay the drop-down "postbacks" a browser would send.
  */
-export const EASR_URL = "https://easr.igrmaharashtra.gov.in/eASRCommon.aspx?hDistName=Pune";
+export const easrUrl = (district = "Pune") => `https://easr.igrmaharashtra.gov.in/eASRCommon.aspx?hDistName=${encodeURIComponent(district)}`;
+export const EASR_URL = easrUrl();
 const P = "ctl00$ContentPlaceHolder5$";
 export const FIELD = { year: `${P}ddlYear`, language: `${P}ddlLanguage`, district: `${P}ddlDistrict`, taluka: `${P}ddlTaluka`, village: `${P}ddlVillage` };
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 export type Option = { value: string; text: string; selected: boolean };
-export type Page = { html: string; cookie: string; status: number };
+export type Page = { html: string; cookie: string; status: number; url: string };
 
 const decode = (s: string) =>
   s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
@@ -47,9 +48,10 @@ function mergeCookies(prev: string, res: Response) {
   return [...jar.values()].join("; ");
 }
 
-export async function openPage(): Promise<Page> {
-  const res = await fetch(EASR_URL, { headers: { "user-agent": UA, "accept-language": "en-IN,en;q=0.9" }, cache: "no-store", signal: AbortSignal.timeout(20000) });
-  return { html: await res.text(), cookie: mergeCookies("", res), status: res.status };
+export async function openPage(district = "Pune"): Promise<Page> {
+  const url = easrUrl(district);
+  const res = await fetch(url, { headers: { "user-agent": UA, "accept-language": "en-IN,en;q=0.9" }, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  return { html: await res.text(), cookie: mergeCookies("", res), status: res.status, url };
 }
 
 /** Change one drop-down (or press one control) and return the page the site sends back. */
@@ -67,14 +69,14 @@ export async function postback(page: Page, target: string, set: Record<string, s
   for (const [k, v] of Object.entries(set)) body.set(k, v);
   body.set("__EVENTTARGET", target);
   body.set("__EVENTARGUMENT", argument);
-  const res = await fetch(EASR_URL, {
+  const res = await fetch(page.url, {
     method: "POST",
-    headers: { "user-agent": UA, "accept-language": "en-IN,en;q=0.9", "content-type": "application/x-www-form-urlencoded", cookie: page.cookie, origin: "https://easr.igrmaharashtra.gov.in", referer: EASR_URL },
+    headers: { "user-agent": UA, "accept-language": "en-IN,en;q=0.9", "content-type": "application/x-www-form-urlencoded", cookie: page.cookie, origin: "https://easr.igrmaharashtra.gov.in", referer: page.url },
     body,
     cache: "no-store",
     signal: AbortSignal.timeout(25000),
   });
-  return { html: await res.text(), cookie: mergeCookies(page.cookie, res), status: res.status };
+  return { html: await res.text(), cookie: mergeCookies(page.cookie, res), status: res.status, url: page.url };
 }
 
 export type Zone = { zone: string; description: string; land: number | null; flat: number | null; unit: string };
@@ -115,8 +117,8 @@ const pageLinks = (html: string) =>
   [...decode(html).matchAll(/__doPostBack\('([^']+)','Page\$(\d+)'\)/g)].map((m) => ({ target: m[1], page: Number(m[2]) }));
 
 /** All sub-zones of one village / city division, following the table's page links. */
-export async function fetchVillageZones(taluka: string, village: string): Promise<{ zones: Zone[]; year: string; pages: number }> {
-  let page = await openPage();
+export async function fetchVillageZones(taluka: string, village: string, district = "Pune"): Promise<{ zones: Zone[]; year: string; pages: number }> {
+  let page = await openPage(district);
   if (page.status !== 200) throw new Error(`Official site answered ${page.status}`);
   const year = selected(page.html, FIELD.year) ?? "";
   page = await postback(page, FIELD.taluka, { [FIELD.taluka]: taluka });
@@ -133,4 +135,27 @@ export async function fetchVillageZones(taluka: string, village: string): Promis
     add(page.html);
   }
   return { zones: [...zones.values()], year, pages: seen.size };
+}
+
+const realOptions = (html: string, name: string) =>
+  selectOptions(html, name).filter((o) => o.value && o.value !== "0" && o.value !== "-1" && !/select|निवडा|^-+/i.test(o.text));
+
+/**
+ * The places (villages / town divisions) the official page lists under one taluka of a district.
+ * The district is tried under each given spelling; the taluka is found by its name on the page.
+ */
+export async function listTalukaPlaces(districts: string[], talukaName: RegExp) {
+  let seen = "";
+  for (const district of districts) {
+    let page = await openPage(district);
+    if (page.status !== 200) { seen = `the official site answered ${page.status}`; continue; }
+    const talukas = realOptions(page.html, FIELD.taluka);
+    const taluka = talukas.find((o) => talukaName.test(o.text));
+    if (!taluka) { seen = talukas.length ? `talukas listed: ${talukas.slice(0, 20).map((o) => o.text).join(", ")}` : "no talukas were listed"; continue; }
+    page = await postback(page, FIELD.taluka, { [FIELD.taluka]: taluka.value });
+    const places = realOptions(page.html, FIELD.village).map((o) => ({ value: o.value, text: o.text }));
+    if (!places.length) { seen = "the taluka was found but no places were listed under it"; continue; }
+    return { district, taluka: taluka.value, talukaText: taluka.text, places };
+  }
+  throw new Error(seen || "not found");
 }

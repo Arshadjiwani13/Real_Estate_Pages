@@ -21,6 +21,7 @@ export type RateExplorerLabels = {
   note: string;
   source: string;
   none: string;
+  allCities: string;
   sample?: string;
 };
 
@@ -66,11 +67,13 @@ export function RateExplorer({ rates, labels }: { rates: MarketRate[]; labels: R
   const [q, setQ] = useState("");
   const [cap, setCap] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
+  const cities = useMemo(() => [...new Set(rates.map((r) => r.city))], [rates]);
 
   const val = (r: MarketRate) => (metric === "flat" ? r.flat_rate_sqft : r.land_rate_sqft);
   const sorted = useMemo(
-    () => rates.filter((r) => (metric === "flat" ? r.flat_rate_sqft : r.land_rate_sqft) != null).sort((a, b) => (metric === "flat" ? b.flat_rate_sqft! - a.flat_rate_sqft! : b.land_rate_sqft! - a.land_rate_sqft!)),
-    [rates, metric],
+    () => rates.filter((r) => !city || r.city === city).filter((r) => (metric === "flat" ? r.flat_rate_sqft : r.land_rate_sqft) != null).sort((a, b) => (metric === "flat" ? b.flat_rate_sqft! - a.flat_rate_sqft! : b.land_rate_sqft! - a.land_rate_sqft!)),
+    [rates, metric, city],
   );
   if (!rates.length) return null;
 
@@ -156,6 +159,21 @@ export function RateExplorer({ rates, labels }: { rates: MarketRate[]; labels: R
 
           {/* Controls and bars */}
           <div className="order-2 min-w-0 lg:order-1">
+            {cities.length > 1 && (
+              <div className="mb-5 flex flex-wrap gap-2 text-sm">
+                {[null, ...cities].map((c) => (
+                  <button
+                    key={c ?? "all"}
+                    type="button"
+                    aria-pressed={city === c}
+                    onClick={() => { setCity(c); setCap(null); setPicked(null); }}
+                    className={`rounded-full border px-4 py-1.5 transition ${city === c ? "border-ink bg-ink text-white" : "border-ink/15 text-slate hover:border-ink/40 hover:text-ink"}`}
+                  >
+                    {c ?? labels.allCities}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-[1fr_1.2fr] sm:items-end">
               <label className="relative block">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
@@ -195,7 +213,7 @@ export function RateExplorer({ rates, labels }: { rates: MarketRate[]; labels: R
                       className={`group relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-xl px-4 py-2.5 text-left text-sm transition ${sel ? "ring-2 ring-ink" : "hover:ring-1 hover:ring-ink/30"} ${on ? "" : "opacity-35"}`}
                     >
                       <span className={`absolute inset-y-0 left-0 rounded-xl transition-all ${sel ? "bg-accent/30" : "bg-accent/12 group-hover:bg-accent/20"}`} style={{ width: `${Math.max(6, (v / max) * 100)}%` }} aria-hidden="true" />
-                      <span className="relative truncate font-medium">{r.locality}</span>
+                      <span className="relative truncate font-medium">{r.locality}{cities.length > 1 && !city && <span className="ml-2 text-xs font-normal text-slate">{r.city}</span>}</span>
                       <span className="relative shrink-0 tabular-nums">
                         <span className="font-display text-base">{inr(v)}</span>
                       </span>

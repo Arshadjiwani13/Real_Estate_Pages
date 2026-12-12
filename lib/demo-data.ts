@@ -245,9 +245,9 @@ export const demoEnquiries: Enquiry[] = [
 ];
 
 /** Placeholder rate rows for demo mode only. NOT real government rates. */
-export const demoRates: MarketRate[] = ["Viman Nagar", "Kharadi", "Baner", "Camp", "Kothrud", "Hadapsar"].map((locality, i) => ({
+export const demoRates: MarketRate[] = ["Viman Nagar", "Kharadi", "Baner", "Camp", "Kothrud", "Hadapsar", "Yavatmal"].map((locality, i) => ({
   id: `demo-rate-${i}`,
-  city: "Pune",
+  city: locality === "Yavatmal" ? "Yavatmal" : "Pune",
   locality,
   flat_rate_sqft: 10000 - i * 500,
   land_rate_sqft: 6000 - i * 400,

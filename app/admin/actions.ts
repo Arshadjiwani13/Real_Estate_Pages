@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { draftSchema, publishGaps } from "@/lib/validation";
 import { slugify } from "@/lib/format";
 import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
-import { fetchVillageZones } from "@/lib/igr/client";
+import { fetchVillageZones, listTalukaPlaces } from "@/lib/igr/client";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
 
@@ -613,25 +613,18 @@ export async function setAllRatesVisible(visible: boolean): Promise<ActionResult
 
 export type OfficialRateResult = ActionResult & { flat?: number | null; land?: number | null; zones?: number; year?: string };
 
-/**
- * Reads one locality's sub-zone rates from the official IGR Maharashtra e-ASR page and stores the
- * median as that locality's displayed rate. Called once per locality so each request stays short.
- */
-export async function fetchOfficialRate(name: string): Promise<OfficialRateResult> {
-  await requireAdmin();
-  if (isDemoMode) return DEMO_ERR;
-  const loc = IGR_LOCALITIES.find((l) => l.name === name);
-  if (!loc) return { error: "Unknown locality." };
+/** Reads one place's sub-zone rates from the official page and stores their median for that locality. */
+async function saveOfficialRate(o: { district: string; taluka: string; village: string; match?: string; city: string; locality: string }): Promise<OfficialRateResult> {
   let summary, year: string;
   try {
-    const res = await fetchVillageZones(loc.taluka, loc.village);
-    summary = summarise(res.zones, loc.match);
+    const res = await fetchVillageZones(o.taluka, o.village, o.district);
+    summary = summarise(res.zones, o.match);
     year = yearLabel(res.year);
   } catch (e) {
     return { error: `Official site did not answer (${e instanceof Error ? e.message : "error"}). Try again.` };
   }
   if (!summary.zones || (summary.flat_rate_sqft == null && summary.land_rate_sqft == null)) {
-    return { error: "No sub-zone rates found on the official page." };
+    return { error: "No per-square-metre zone rates on the official page for this place (villages are usually rated per hectare)." };
   }
   const row = {
     flat_rate_sqft: summary.flat_rate_sqft,
@@ -641,12 +634,47 @@ export async function fetchOfficialRate(name: string): Promise<OfficialRateResul
     updated_at: new Date().toISOString(),
   };
   const supabase = await createClient();
-  const { data: existing, error: readErr } = await supabase.from("market_rates").select("id").ilike("city", "Pune").ilike("locality", loc.name).limit(1);
+  const { data: existing, error: readErr } = await supabase.from("market_rates").select("id").ilike("city", o.city).ilike("locality", o.locality).limit(1);
   if (readErr) return { error: missingColumn(readErr.message) ? NEEDS_0003 : readErr.message };
   const { error } = existing?.length
     ? await supabase.from("market_rates").update(row).eq("id", existing[0].id)
-    : await supabase.from("market_rates").insert({ ...row, city: "Pune", locality: loc.name, is_visible: true, display_order: 0 });
+    : await supabase.from("market_rates").insert({ ...row, city: o.city, locality: o.locality, is_visible: true, display_order: 0 });
   if (error) return { error: error.message };
   refresh();
   return { ok: true, flat: summary.flat_rate_sqft, land: summary.land_rate_sqft, zones: summary.zones, year };
+}
+
+/** One of the listed Pune / Pimpri-Chinchwad localities. Called once per locality so each request stays short. */
+export async function fetchOfficialRate(name: string): Promise<OfficialRateResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const loc = IGR_LOCALITIES.find((l) => l.name === name);
+  if (!loc) return { error: "Unknown locality." };
+  return saveOfficialRate({ district: "Pune", taluka: loc.taluka, village: loc.village, match: loc.match, city: "Pune", locality: loc.name });
+}
+
+const YAVATMAL_SPELLINGS = ["Yavatmal", "Yawatmal"];
+const YAVATMAL_NAME = /यवतमाळ|यवतमाल|yavatmal|yawatmal/i;
+
+export type OfficialPlaces = ActionResult & { district?: string; taluka?: string; places?: { value: string; text: string }[] };
+
+/** The places the official page lists under Yavatmal taluka, for the admin to choose from. */
+export async function listYavatmalPlaces(): Promise<OfficialPlaces> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  try {
+    const res = await listTalukaPlaces(YAVATMAL_SPELLINGS, YAVATMAL_NAME);
+    return { ok: true, district: res.district, taluka: res.taluka, places: res.places };
+  } catch (e) {
+    return { error: `Could not read the Yavatmal list from the official page (${e instanceof Error ? e.message : "error"}).` };
+  }
+}
+
+/** One place under Yavatmal taluka, saved under the name the admin gave it. */
+export async function fetchYavatmalRate(district: string, taluka: string, village: string, name: string): Promise<OfficialRateResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const locality = name.trim().slice(0, 80);
+  if (!YAVATMAL_SPELLINGS.includes(district) || !/^[\w-]{1,12}$/.test(taluka) || !/^[\w-]{1,12}$/.test(village) || !locality) return { error: "Invalid place." };
+  return saveOfficialRate({ district, taluka, village, city: "Yavatmal", locality });
 }

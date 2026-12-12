@@ -42,7 +42,7 @@ It is safe to run more than once and already includes `0002`, so a fresh setup n
 
 ## Rates panel (Government Ready Reckoner rates)
 
-**Admin → Market rates → Fetch official rates** reads the current Annual Statement of Rates straight from the
+**Admin → Market rates → Fetch Pune rates** reads the current Annual Statement of Rates straight from the
 IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and fills the home-page rates panel. No typing is needed.
 
 - Each locality has many official sub-zones. The panel shows the **median** of the zones that carry a residential flat rate
@@ -51,6 +51,8 @@ IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and
 - The official site only answers servers in India, which is why `vercel.json` runs the site's functions in Mumbai (`bom1`). Keep that setting.
 - Places not on the list (for example Yavatmal, or Hinjewadi, which uses a different rural table) can be added by hand with
   **Add one locality** or in bulk with **Import from a sheet**.
+- **Fetch Yavatmal rates** loads the places listed under Yavatmal taluka on the same official page. Tick the ones wanted, correct the
+  display name, and fetch; they are saved under city Yavatmal. Places rated per hectare (most villages) are skipped.
 - **Show all / Hide all** switches the whole panel on or off. Never load figures from property portals as government rates.
 
 ## Sharing and discretion

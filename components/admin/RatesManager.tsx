@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ClipboardPaste, CloudDownload, Download, Eye, EyeOff, Loader2, Pencil, Plus, Save, Trash2, X, XCircle } from "lucide-react";
-import { deleteRate, fetchOfficialRate, importRates, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
+import { deleteRate, fetchOfficialRate, fetchYavatmalRate, importRates, listYavatmalPlaces, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import type { MarketRate } from "@/lib/types";
 
@@ -225,7 +225,7 @@ function OfficialFetch({ onDone }: { onDone: () => void }) {
     <div className="card space-y-4 p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-semibold">Fetch official rates</p>
+          <p className="font-semibold">Fetch Pune rates</p>
           <p className="mt-1 text-xs leading-relaxed text-slate">
             Reads the current Annual Statement of Rates from the IGR Maharashtra e-ASR page for each ticked locality and saves one figure per locality:
             the <b>median of its official sub-zones</b> that carry a residential flat rate, converted to ₹ per sq ft. The lowest and highest zone are kept alongside.
@@ -277,9 +277,130 @@ function OfficialFetch({ onDone }: { onDone: () => void }) {
   );
 }
 
+type Place = { value: string; text: string };
+const IS_TOWN = /यवतमाळ|यवतमाल|yavatmal|yawatmal/i;
+
+function YavatmalFetch({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const [src, setSrc] = useState<{ district: string; taluka: string } | null>(null);
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [state, setState] = useState<Record<string, FetchState>>({});
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<"list" | "run" | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const finished = Object.values(state).filter((s) => s.status === "done" || s.status === "failed").length;
+  const failed = Object.values(state).filter((s) => s.status === "failed").length;
+
+  const load = async () => {
+    setBusy("list"); setErr(null);
+    let res: Awaited<ReturnType<typeof listYavatmalPlaces>>;
+    try { res = await listYavatmalPlaces(); } catch { res = { error: "Request failed. Try again." }; }
+    if (res.ok && res.places && res.district && res.taluka) {
+      setSrc({ district: res.district, taluka: res.taluka });
+      setPlaces(res.places);
+      setNames(Object.fromEntries(res.places.map((p) => [p.value, p.text])));
+      setPicked(new Set(res.places.filter((p) => IS_TOWN.test(p.text)).map((p) => p.value)));
+    } else setErr(res.error ?? "Could not read the list.");
+    setBusy(null);
+  };
+
+  const run = async () => {
+    if (!src || !places) return;
+    setBusy("run");
+    const todo = places.filter((p) => picked.has(p.value) && names[p.value]?.trim());
+    setState(Object.fromEntries(todo.map((p) => [p.value, { status: "waiting" }])));
+    for (const p of todo) {
+      setState((s) => ({ ...s, [p.value]: { status: "working" } }));
+      let res: Awaited<ReturnType<typeof fetchYavatmalRate>>;
+      try { res = await fetchYavatmalRate(src.district, src.taluka, p.value, names[p.value]); } catch { res = { error: "Request failed. Try again." }; }
+      setState((s) => ({
+        ...s,
+        [p.value]: res.ok
+          ? { status: "done", text: `${res.zones} zones · flat ${inr(res.flat ?? null)} · land ${inr(res.land ?? null)} per sq ft · ${res.year}` }
+          : { status: "failed", text: res.error },
+      }));
+    }
+    setBusy(null);
+    router.refresh();
+  };
+
+  const needle = q.trim().toLowerCase();
+  const shown = (places ?? []).filter((p) => !needle || p.text.toLowerCase().includes(needle) || (names[p.value] ?? "").toLowerCase().includes(needle));
+
+  return (
+    <div className="card space-y-4 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="font-semibold">Fetch Yavatmal rates</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate">
+            Reads the list of places under Yavatmal taluka from the IGR Maharashtra e-ASR page. Tick the ones you want, correct the name that will be shown on the website,
+            then fetch. Each ticked place is saved under city <b>Yavatmal</b> as the median of its official zones. Places rated per hectare (most villages) have no flat rate and are skipped with a note.
+          </p>
+        </div>
+        <button type="button" onClick={onDone} disabled={busy != null} className="btn-ghost shrink-0"><X className="h-4 w-4" /> Close</button>
+      </div>
+      {!places ? (
+        <button type="button" onClick={load} disabled={busy != null} className="btn-primary">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />} {busy ? "Reading the official list…" : "Load the Yavatmal list"}
+        </button>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${places.length} places`} className="input max-w-xs py-1.5 text-sm" />
+            <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set(shown.map((p) => p.value)))}>Tick shown</button>
+            <button type="button" disabled={busy != null} className="btn-outline py-1.5 text-xs" onClick={() => setPicked(new Set())}>Untick all</button>
+          </div>
+          <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-2">
+            {shown.map((p) => {
+              const s = state[p.value];
+              return (
+                <li key={p.value} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-2.5 h-4 w-4 accent-[#141414]"
+                    disabled={busy != null}
+                    checked={picked.has(p.value)}
+                    onChange={(e) => setPicked((prev) => { const n = new Set(prev); if (e.target.checked) n.add(p.value); else n.delete(p.value); return n; })}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={names[p.value] ?? ""}
+                        onChange={(e) => setNames((n) => ({ ...n, [p.value]: e.target.value }))}
+                        disabled={busy != null}
+                        aria-label={`Name shown for ${p.text}`}
+                        className="input max-w-xs py-1.5 text-sm"
+                      />
+                      <span className="text-xs text-slate">{p.text}</span>
+                      {s?.status === "working" && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate" />}
+                      {s?.status === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-success" />}
+                      {s?.status === "failed" && <XCircle className="h-3.5 w-3.5 text-danger" />}
+                    </span>
+                    {s?.text && <span className={`block text-[11px] ${s.status === "failed" ? "text-danger" : "text-slate"}`}>{s.text}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" disabled={busy != null || picked.size === 0} onClick={run} className="btn-primary">
+              {busy === "run" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
+              {busy === "run" ? `Fetching ${finished} of ${picked.size}…` : `Fetch ${picked.size} place${picked.size === 1 ? "" : "s"}`}
+            </button>
+            {busy == null && finished > 0 && <p className="text-sm text-slate">Finished: {finished - failed} saved{failed ? `, ${failed} not saved (see the notes above)` : ""}.</p>}
+          </div>
+        </>
+      )}
+      {err && <p className="text-sm text-danger">{err}</p>}
+    </div>
+  );
+}
+
 export function RatesManager({ rates }: { rates: MarketRate[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<string | "new" | "bulk" | "official" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | "bulk" | "official" | "yavatmal" | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -290,9 +411,12 @@ export function RatesManager({ rates }: { rates: MarketRate[] }) {
         <BulkImport onDone={() => setEditing(null)} />
       ) : editing === "official" ? (
         <OfficialFetch onDone={() => setEditing(null)} />
+      ) : editing === "yavatmal" ? (
+        <YavatmalFetch onDone={() => setEditing(null)} />
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setEditing("official")} className="btn-primary"><CloudDownload className="h-4 w-4" /> Fetch official rates</button>
+          <button onClick={() => setEditing("official")} className="btn-primary"><CloudDownload className="h-4 w-4" /> Fetch Pune rates</button>
+          <button onClick={() => setEditing("yavatmal")} className="btn-primary"><CloudDownload className="h-4 w-4" /> Fetch Yavatmal rates</button>
           <button onClick={() => setEditing("bulk")} className="btn-outline"><ClipboardPaste className="h-4 w-4" /> Import from a sheet</button>
           <button onClick={() => setEditing("new")} className="btn-outline"><Plus className="h-4 w-4" /> Add one locality</button>
           {rates.length > 0 && (

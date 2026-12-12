@@ -127,6 +127,7 @@ export default async function HomePage() {
           note: t.rates.note,
           source: t.rates.source,
           none: t.rates.none,
+          allCities: t.rates.allCities,
           sample: isDemoMode ? t.rates.sample : undefined,
         }}
       />
