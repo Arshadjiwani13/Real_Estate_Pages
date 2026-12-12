@@ -703,3 +703,64 @@ export async function englishRateNames(): Promise<ActionResult> {
   refresh();
   return { ok: true, message: `${changed} name${changed === 1 ? "" : "s"} converted${skipped ? `, ${skipped} left as is` : ""}.` };
 }
+
+const ZONE_PREFIX = "Official zone";
+
+/**
+ * Saves every official zone of one Yavatmal place as its own row (instead of one median for the place).
+ * Rows are recognised on later runs by the zone key kept in zone_ref, so names edited by hand survive a re-fetch.
+ */
+export async function fetchYavatmalZones(district: string, taluka: string, village: string, place: string): Promise<OfficialRateResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const placeName = place.trim().slice(0, 60);
+  if (!(YAVATMAL_SPELLINGS.includes(district) || (district.length <= 40 && YAVATMAL_NAME.test(district))) || !/^[\w-]{1,12}$/.test(taluka) || !/^[\w-]{1,12}$/.test(village) || !placeName) return { error: "Invalid place." };
+  let zones, year: string, seen = "";
+  try {
+    const res = await fetchVillageZones(taluka, village, district);
+    zones = res.zones.filter((z) => z.unit.includes("मीटर") && (z.flat != null || z.land != null));
+    year = yearLabel(res.year);
+    seen = res.seen;
+  } catch (e) {
+    return { error: `Official site did not answer (${e instanceof Error ? e.message : "error"}). Try again.` };
+  }
+  if (!zones.length) return { error: `No per-square-metre zone rates on the official page for this place. Table shown: ${seen || "none"}` };
+
+  const supabase = await createClient();
+  const marker = `${ZONE_PREFIX} ${village}/`;
+  const { data: existing, error: readErr } = await supabase.from("market_rates").select("id, locality, zone_ref, is_visible").ilike("city", "Yavatmal").like("zone_ref", `${marker}%`);
+  if (readErr) return { error: missingColumn(readErr.message) ? NEEDS_0003 : readErr.message };
+  const keyOf = (ref: string) => ref.split(" · ")[0];
+  const kept = new Map((existing ?? []).map((r) => [keyOf(r.zone_ref ?? ""), r]));
+
+  const sqft = (v: number | null) => (v == null ? null : Math.round(v / 10.7639));
+  const used = new Set<string>();
+  const now = new Date().toISOString();
+  const rows = zones.map((z, i) => {
+    let key = `${marker}${z.zone || i + 1}`;
+    for (let n = 2; used.has(key); n++) key = `${marker}${z.zone || i + 1}#${n}`;
+    used.add(key);
+    const prev = kept.get(key);
+    const english = englishPlaceName(z.description).replace(/\s+/g, " ").trim();
+    const label = `${z.zone ? `${englishPlaceName(z.zone)} · ` : ""}${english || placeName}`;
+    return {
+      city: "Yavatmal",
+      locality: prev?.locality ?? (label.length > 80 ? `${label.slice(0, 77)}…` : label),
+      flat_rate_sqft: sqft(z.flat),
+      land_rate_sqft: sqft(z.land),
+      rate_year: year,
+      zone_ref: `${key} · ${placeName} · ${z.description}`.slice(0, 500),
+      is_visible: prev?.is_visible ?? true,
+      display_order: 0,
+      updated_at: now,
+    };
+  });
+  if (existing?.length) {
+    const { error } = await supabase.from("market_rates").delete().in("id", existing.map((r) => r.id));
+    if (error) return { error: error.message };
+  }
+  const { error } = await supabase.from("market_rates").insert(rows);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true, zones: rows.length, year };
+}

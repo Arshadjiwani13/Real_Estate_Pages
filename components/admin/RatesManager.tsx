@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ClipboardPaste, CloudDownload, Download, Eye, EyeOff, Languages, Loader2, Pencil, Plus, Save, Trash2, X, XCircle } from "lucide-react";
-import { deleteRate, englishRateNames, fetchOfficialRate, fetchYavatmalRate, importRates, listYavatmalPlaces, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
+import { deleteRate, englishRateNames, fetchOfficialRate, fetchYavatmalRate, fetchYavatmalZones, importRates, listYavatmalPlaces, saveRate, setAllRatesVisible, type RateImportRow } from "@/app/admin/actions";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import type { MarketRate } from "@/lib/types";
 import { englishPlaceName, hasDevanagari } from "@/lib/translit";
@@ -290,6 +290,7 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
   const [state, setState] = useState<Record<string, FetchState>>({});
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<"list" | "run" | null>(null);
+  const [split, setSplit] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const finished = Object.values(state).filter((s) => s.status === "done" || s.status === "failed").length;
   const failed = Object.values(state).filter((s) => s.status === "failed").length;
@@ -315,11 +316,11 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
     for (const p of todo) {
       setState((s) => ({ ...s, [p.value]: { status: "working" } }));
       let res: Awaited<ReturnType<typeof fetchYavatmalRate>>;
-      try { res = await fetchYavatmalRate(src.district, src.taluka, p.value, names[p.value]); } catch { res = { error: "Request failed. Try again." }; }
+      try { res = split ? await fetchYavatmalZones(src.district, src.taluka, p.value, names[p.value]) : await fetchYavatmalRate(src.district, src.taluka, p.value, names[p.value]); } catch { res = { error: "Request failed. Try again." }; }
       setState((s) => ({
         ...s,
         [p.value]: res.ok
-          ? { status: "done", text: `${res.zones} zones · flat ${inr(res.flat ?? null)} · land ${inr(res.land ?? null)} per sq ft · ${res.year}` }
+          ? { status: "done", text: split ? `${res.zones} zones saved as separate rows · ${res.year}` : `${res.zones} zones · flat ${inr(res.flat ?? null)} · land ${inr(res.land ?? null)} per sq ft · ${res.year}` }
           : { status: "failed", text: res.error },
       }));
     }
@@ -387,6 +388,16 @@ function YavatmalFetch({ onDone }: { onDone: () => void }) {
               );
             })}
           </ul>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-[#141414]" checked={split} disabled={busy != null} onChange={(e) => setSplit(e.target.checked)} />
+            <span>
+              <b>Save every official zone as its own row</b>
+              <span className="block text-xs text-slate">
+                For the ticked places, each zone on the official page becomes a separate locality (the main Yavatmal entry has about 250), named from the official description converted to English.
+                Without this, each place is saved as one row with the median of its zones. A large place can take up to a minute.
+              </span>
+            </span>
+          </label>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" disabled={busy != null || picked.size === 0} onClick={run} className="btn-primary">
               {busy === "run" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}

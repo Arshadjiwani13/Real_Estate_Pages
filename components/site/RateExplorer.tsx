@@ -36,7 +36,9 @@ function detail(r: MarketRate) {
   const f = /flats ₹([\d,]+)–([\d,]+)/.exec(z);
   const l = /land ₹([\d,]+)–([\d,]+)/.exec(z);
   const n = /Median of (\d+)/.exec(z);
+  const o = /^Official zone [^·]*· (.*)$/.exec(z);
   return {
+    official: o ? o[1] : null,
     zones: n ? Number(n[1]) : null,
     flat: f ? ([num(f[1]), num(f[2])] as [number, number]) : null,
     land: l ? ([num(l[1]), num(l[2])] as [number, number]) : null,
@@ -134,7 +136,8 @@ export function RateExplorer({ rates, labels }: { rates: MarketRate[]; labels: R
             <aside className="order-1 lg:order-2">
               <div className="rounded-[1.75rem] bg-paper p-6 sm:p-8 lg:sticky lg:top-24">
                 <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate">{current.city}</p>
-                <h3 className="font-display mt-1 text-3xl sm:text-4xl">{current.locality}</h3>
+                <h3 className={`font-display mt-1 break-words ${current.locality.length > 28 ? "text-xl sm:text-2xl" : "text-3xl sm:text-4xl"}`}>{current.locality}</h3>
+                {d.official && <p className="mt-2 text-xs leading-relaxed text-slate">{d.official}</p>}
                 {(["flat", "land"] as const).map((m) => {
                   const v = m === "flat" ? current.flat_rate_sqft : current.land_rate_sqft;
                   if (v == null) return null;
