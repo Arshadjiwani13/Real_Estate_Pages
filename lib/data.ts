@@ -106,7 +106,7 @@ export const getSettings = cache(async (): Promise<SiteSettings> => {
   return (data as SiteSettings) ?? demoSettings;
 });
 
-/** Ready Reckoner rates for the ticker. Returns [] if the table has not been created yet. */
+/** Ready Reckoner rates for the home-page panel. Returns [] if the table has not been created yet. */
 export const getVisibleRates = cache(async (): Promise<MarketRate[]> => {
   if (isDemoMode) return demoRates;
   const supabase = await createClient();

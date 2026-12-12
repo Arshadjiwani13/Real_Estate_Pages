@@ -244,7 +244,7 @@ export const demoEnquiries: Enquiry[] = [
   },
 ];
 
-/** Placeholder ticker rows for demo mode only. NOT real government rates. */
+/** Placeholder rate rows for demo mode only. NOT real government rates. */
 export const demoRates: MarketRate[] = ["Viman Nagar", "Kharadi", "Baner", "Camp", "Kothrud", "Hadapsar"].map((locality, i) => ({
   id: `demo-rate-${i}`,
   city: "Pune",
@@ -252,7 +252,7 @@ export const demoRates: MarketRate[] = ["Viman Nagar", "Kharadi", "Baner", "Camp
   flat_rate_sqft: 10000 - i * 500,
   land_rate_sqft: 6000 - i * 400,
   rate_year: "sample",
-  zone_ref: null,
+  zone_ref: `Median of ${12 + i} official zones · flats ₹${(7000 - i * 400).toLocaleString("en-IN")}–${(12500 - i * 500).toLocaleString("en-IN")} · land ₹${(3500 - i * 200).toLocaleString("en-IN")}–${(7500 - i * 400).toLocaleString("en-IN")} per sq ft`,
   is_visible: true,
   display_order: i,
 }));

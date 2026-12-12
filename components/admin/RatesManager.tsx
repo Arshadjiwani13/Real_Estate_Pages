@@ -35,7 +35,7 @@ function RateForm({ rate, onDone }: { rate?: MarketRate; onDone: () => void }) {
       <div><label className="label">Land rate (₹ / sq ft)</label><input name="land_rate_sqft" type="number" min={0} step="any" defaultValue={rate?.land_rate_sqft ?? ""} className="input" /></div>
       <div><label className="label">Zone no. (your reference)</label><input name="zone_ref" defaultValue={rate?.zone_ref ?? ""} className="input" /></div>
       <div><label className="label">Order</label><input name="display_order" type="number" defaultValue={rate?.display_order ?? 0} className="input" /></div>
-      <label className="flex items-center gap-2 self-end pb-2.5 text-sm"><input type="checkbox" name="is_visible" defaultChecked={rate?.is_visible ?? true} className="h-4 w-4 accent-[#141414]" /> Show in ticker</label>
+      <label className="flex items-center gap-2 self-end pb-2.5 text-sm"><input type="checkbox" name="is_visible" defaultChecked={rate?.is_visible ?? true} className="h-4 w-4 accent-[#141414]" /> Show on website</label>
       <div className="flex items-center gap-2 self-end sm:justify-end">
         <button type="button" onClick={onDone} className="btn-ghost"><X className="h-4 w-4" /> Cancel</button>
         <button disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save</button>
@@ -269,7 +269,7 @@ function OfficialFetch({ onDone }: { onDone: () => void }) {
         {running && <p className="text-xs text-slate">Keep this page open until it finishes.</p>}
         {!running && finished > 0 && (
           <p className={`text-sm ${failed ? "text-danger" : "text-success"}`}>
-            Finished: {finished - failed} saved{failed ? `, ${failed} failed (see the notes above; you can run those again)` : ". The table below and the home-page ticker are updated"}.
+            Finished: {finished - failed} saved{failed ? `, ${failed} failed (see the notes above; you can run those again)` : ". The table below and the home-page rates panel are updated"}.
           </p>
         )}
       </div>
@@ -306,7 +306,7 @@ export function RatesManager({ rates }: { rates: MarketRate[] }) {
       {err && <p className="text-sm text-danger">{err}</p>}
       <div className={`card overflow-x-auto ${pending ? "opacity-60" : ""}`}>
         {rates.length === 0 ? (
-          <p className="p-8 text-center text-sm text-slate">No rates yet. The ticker is hidden on the website until you add one.</p>
+          <p className="p-8 text-center text-sm text-slate">No rates yet. The rates panel is hidden on the website until you add one.</p>
         ) : (
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-mist/60 text-left text-xs uppercase tracking-wide text-slate">

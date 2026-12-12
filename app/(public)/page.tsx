@@ -8,7 +8,7 @@ import { coverImage } from "@/lib/format";
 import { CATEGORIES } from "@/lib/options";
 import { PropertyCard } from "@/components/property/PropertyCard";
 import { SearchBar } from "@/components/site/SearchBar";
-import { RateTicker } from "@/components/site/RateTicker";
+import { RateExplorer } from "@/components/site/RateExplorer";
 import { waLink } from "@/components/site/WhatsAppFloat";
 import { WhatsAppIcon } from "@/components/property/ContactButtons";
 import { LogoMark } from "@/components/site/Logo";
@@ -75,20 +75,6 @@ export default async function HomePage() {
         </a>
       </section>
 
-      <RateTicker
-        rates={rates}
-        labels={{
-          label: t.rates.label,
-          flat: t.rates.flat,
-          land: t.rates.land,
-          perSqft: t.rates.perSqft,
-          yearText: rates.map((r) => t.rates.year(r.rate_year)),
-          note: t.rates.note,
-          source: t.rates.source,
-          sample: isDemoMode ? t.rates.sample : undefined,
-        }}
-      />
-
       {/* Featured */}
       <section id="featured" className="container-x scroll-mt-24 py-20 lg:py-28">
         <div className="reveal mb-12 flex flex-wrap items-end justify-between gap-6">
@@ -120,6 +106,30 @@ export default async function HomePage() {
           </div>
         )}
       </section>
+
+      <RateExplorer
+        rates={rates}
+        labels={{
+          eyebrow: t.rates.label,
+          title: t.rates.explorerTitle,
+          sub: t.rates.explorerSub,
+          flat: t.rates.flat,
+          land: t.rates.land,
+          perSqft: t.rates.perSqft,
+          search: t.rates.search,
+          upTo: t.rates.upTo,
+          showing: t.rates.showing,
+          lowest: t.rates.lowest,
+          highest: t.rates.highest,
+          median: t.rates.median,
+          zones: t.rates.zones,
+          yearText: rates.map((r) => t.rates.year(r.rate_year)),
+          note: t.rates.note,
+          source: t.rates.source,
+          none: t.rates.none,
+          sample: isDemoMode ? t.rates.sample : undefined,
+        }}
+      />
 
       {/* Browse by type */}
       <section className="bg-ink py-20 text-white lg:py-28">

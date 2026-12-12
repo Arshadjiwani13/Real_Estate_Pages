@@ -615,7 +615,7 @@ export type OfficialRateResult = ActionResult & { flat?: number | null; land?: n
 
 /**
  * Reads one locality's sub-zone rates from the official IGR Maharashtra e-ASR page and stores the
- * median as that locality's ticker rate. Called once per locality so each request stays short.
+ * median as that locality's displayed rate. Called once per locality so each request stays short.
  */
 export async function fetchOfficialRate(name: string): Promise<OfficialRateResult> {
   await requireAdmin();

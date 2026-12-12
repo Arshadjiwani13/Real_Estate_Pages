@@ -41,7 +41,7 @@ export const yearLabel = (y: string) => (/^\d{8}$/.test(y) ? `${y.slice(0, 4)}-$
 
 const inr = (n: number) => new Intl.NumberFormat("en-IN").format(n);
 
-/** Stored with the rate so the ticker can say what the single figure stands for. */
+/** Stored with the rate so the site can say what the single figure stands for. */
 export function summaryNote(s: RateSummary) {
   const parts = [`Median of ${s.zones} official zone${s.zones === 1 ? "" : "s"}`];
   if (s.flatRange) parts.push(`flats ₹${inr(s.flatRange[0])}–${inr(s.flatRange[1])}`);

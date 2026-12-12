@@ -2,7 +2,7 @@
 
 Property listing website for Jiwani Properties, with a private admin panel.
 
-- **Public site:** home, searchable listings (type, buy/rent, city, budget, BHK), property pages with gallery, key facts, amenities, map, enquiry form, WhatsApp and call buttons. English / हिंदी toggle. Floating WhatsApp button, and a home-page ticker of Government Ready Reckoner rates by locality (entered in Admin → Market rates).
+- **Public site:** home, searchable listings (type, buy/rent, city, budget, BHK), property pages with gallery, key facts, amenities, map, enquiry form, WhatsApp and call buttons. English / हिंदी toggle. Floating WhatsApp button, and a home-page panel to compare Government Ready Reckoner rates by locality (entered in Admin → Market rates).
 - **Admin (`/admin`):** single login. Add, edit, duplicate or delete properties; upload photos, floor plans, brochures; switch each listing **Visible / Hidden** and **Featured**; mark Sold / Rented; manage enquiries; edit contact details.
 - **Minimal mandatory fields:** a draft needs only *title, category, sale/rent*. To publish: city, locality, one area value, a price (or "Price on request") and one photo. Everything else is optional and hidden on the site when empty.
 - **Privacy:** exact address and map pin are shown only when ticked per property. Survey/Gat numbers and private notes are stored in an admin-only table and never sent to visitors.
@@ -27,5 +27,5 @@ Without Supabase credentials the site runs in **demo mode** with sample listings
 | `app/api/enquiry` | Enquiry endpoint (validation, spam checks, DB insert, email) |
 | `components/` | `site/` (header, footer), `property/` (cards, gallery, enquiry form), `admin/` |
 | `lib/` | Data access, types, formatting (₹ Lakh/Cr), options, validation, i18n dictionaries |
-| `supabase/migrations/` | `0001_init.sql`: schema, security policies, storage bucket. `0002_market_rates.sql`: ticker rates table |
+| `supabase/migrations/` | `0001_init.sql`: schema, security policies, storage bucket. `0002_market_rates.sql`: rates table |
 | `proxy.ts` | Refreshes the admin session and protects `/admin` |

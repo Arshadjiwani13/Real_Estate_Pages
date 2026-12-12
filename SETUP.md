@@ -40,18 +40,18 @@ Buy e.g. `jiwaniproperties.in` from any registrar → Vercel **Project → Setti
 In Supabase **SQL Editor**, paste all of `supabase/migrations/0003_rates_linkonly_broker.sql` and click **Run**.
 It is safe to run more than once and already includes `0002`, so a fresh setup needs only `0001` and `0003`.
 
-## Price ticker (Government Ready Reckoner rates)
+## Rates panel (Government Ready Reckoner rates)
 
 **Admin → Market rates → Fetch official rates** reads the current Annual Statement of Rates straight from the
-IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and fills the ticker. No typing is needed.
+IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and fills the home-page rates panel. No typing is needed.
 
-- Each locality has many official sub-zones. The ticker shows the **median** of the zones that carry a residential flat rate
+- Each locality has many official sub-zones. The panel shows the **median** of the zones that carry a residential flat rate
   (per sq m, converted to per sq ft) and keeps the lowest and highest zone alongside.
 - Run it again after the yearly revision (normally 1 April). Existing rows are updated, not duplicated.
 - The official site only answers servers in India, which is why `vercel.json` runs the site's functions in Mumbai (`bom1`). Keep that setting.
 - Places not on the list (for example Yavatmal, or Hinjewadi, which uses a different rural table) can be added by hand with
   **Add one locality** or in bulk with **Import from a sheet**.
-- **Show all / Hide all** switches the whole ticker on or off. Never load figures from property portals as government rates.
+- **Show all / Hide all** switches the whole panel on or off. Never load figures from property portals as government rates.
 
 ## Sharing and discretion
 

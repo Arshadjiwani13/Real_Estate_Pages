@@ -10,10 +10,10 @@ export default async function RatesPage() {
     <div className="max-w-4xl">
       <h1 className="font-display text-3xl">Market rates</h1>
       <p className="mb-6 text-sm leading-relaxed text-slate">
-        Government Ready Reckoner rates shown in the price ticker on the home page. <b>Fetch official rates</b> reads them directly from the{" "}
+        Government Ready Reckoner rates shown in the rates panel on the home page. <b>Fetch official rates</b> reads them directly from the{" "}
         <a href="https://easr.igrmaharashtra.gov.in/eASRCommon.aspx?hDistName=Pune" target="_blank" rel="noopener noreferrer" className="underline">IGR Maharashtra e-ASR page</a>{" "}
-        for the major Pune and Pimpri-Chinchwad localities. A locality has many official sub-zones, so the ticker shows their median, with the lowest and highest zone alongside.
-        Other places can be added by hand or imported from a sheet. The ticker stays hidden until at least one visible row exists.
+        for the major Pune and Pimpri-Chinchwad localities. A locality has many official sub-zones, so the panel shows their median, with the lowest and highest zone alongside.
+        Other places can be added by hand or imported from a sheet. The panel stays hidden until at least one visible row exists.
       </p>
       {missing ? (
         <div className="card p-6 text-sm">
