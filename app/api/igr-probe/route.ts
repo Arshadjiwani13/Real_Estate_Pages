@@ -1,6 +1,6 @@
 // Temporary, key-protected exploration of the official e-ASR page format (fixed host only). To be removed.
 import { createHash } from "node:crypto";
-import { FIELD, openPage, postback, selectOptions } from "@/lib/igr/client";
+import { FIELD, fetchVillageZones, openPage, postback, selectOptions } from "@/lib/igr/client";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,6 +13,7 @@ export async function GET(req: Request) {
   const clean = (v: string | null) => (v && /^[\w .()\-\u0900-\u097F]{1,60}$/.test(v) ? v : null);
   const [lang, year, taluka, village, extra, extraVal] = ["lang", "year", "taluka", "village", "target", "value"].map((k) => clean(q.get(k)));
   try {
+    if (q.get("zones") && taluka && village) return Response.json(await fetchVillageZones(taluka, village));
     let page = await openPage();
     const trail: string[] = [`open ${page.status}`];
     if (lang) { page = await postback(page, FIELD.language, { [FIELD.language]: lang }); trail.push(`lang ${page.status}`); }

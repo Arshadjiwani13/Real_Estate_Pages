@@ -53,15 +53,20 @@ export async function openPage(): Promise<Page> {
 }
 
 /** Change one drop-down (or press one control) and return the page the site sends back. */
-export async function postback(page: Page, target: string, set: Record<string, string> = {}): Promise<Page> {
+export async function postback(page: Page, target: string, set: Record<string, string> = {}, argument = ""): Promise<Page> {
   const body = new URLSearchParams(hiddenFields(page.html));
   for (const name of Object.values(FIELD)) {
+    if (name === FIELD.district) continue; // shown disabled on the page, so a browser never sends it
     const v = selected(page.html, name);
     if (v != null) body.set(name, v);
   }
+  for (const m of page.html.matchAll(/<input[^>]*type="radio"[^>]*checked[^>]*>/gi)) {
+    const name = /name="([^"]*)"/i.exec(m[0])?.[1];
+    if (name) body.set(name, /value="([^"]*)"/i.exec(m[0])?.[1] ?? "on");
+  }
   for (const [k, v] of Object.entries(set)) body.set(k, v);
   body.set("__EVENTTARGET", target);
-  body.set("__EVENTARGUMENT", "");
+  body.set("__EVENTARGUMENT", argument);
   const res = await fetch(EASR_URL, {
     method: "POST",
     headers: { "user-agent": UA, "accept-language": "en-IN,en;q=0.9", "content-type": "application/x-www-form-urlencoded", cookie: page.cookie, origin: "https://easr.igrmaharashtra.gov.in", referer: EASR_URL },
@@ -70,4 +75,58 @@ export async function postback(page: Page, target: string, set: Record<string, s
     signal: AbortSignal.timeout(25000),
   });
   return { html: await res.text(), cookie: mergeCookies(page.cookie, res), status: res.status };
+}
+
+export type Zone = { zone: string; description: string; land: number | null; flat: number | null; unit: string };
+
+const cellText = (s: string) => decode(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+const money = (s: string) => {
+  const n = Number(s.replace(/[,\s]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/** Rows of the sub-zone rate table on the current page (open land and residential flat columns). */
+export function parseZones(html: string): Zone[] {
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => cellText(c[1])));
+  const head = rows.find((r) => r.includes("खुली जमीन") && r.includes("निवासी सदनिका"));
+  if (!head) return [];
+  const iLand = head.indexOf("खुली जमीन");
+  const iFlat = head.indexOf("निवासी सदनिका");
+  const iZone = head.indexOf("उपविभाग");
+  const iUnit = head.length - 1;
+  const out: Zone[] = [];
+  for (const r of rows) {
+    if (r === head || r.length !== head.length) continue;
+    const label = r[iZone] ?? "";
+    const land = money(r[iLand] ?? "");
+    const flat = money(r[iFlat] ?? "");
+    if (!label || (land == null && flat == null)) continue;
+    const cut = label.indexOf("-");
+    out.push({ zone: cut > 0 ? label.slice(0, cut).trim() : label, description: cut > 0 ? label.slice(cut + 1).trim() : "", land, flat, unit: r[iUnit] ?? "" });
+  }
+  return out;
+}
+
+const pageLinks = (html: string) =>
+  [...decode(html).matchAll(/__doPostBack\('([^']+)','Page\$(\d+)'\)/g)].map((m) => ({ target: m[1], page: Number(m[2]) }));
+
+/** All sub-zones of one village / city division, following the table's page links. */
+export async function fetchVillageZones(taluka: string, village: string): Promise<{ zones: Zone[]; year: string; pages: number }> {
+  let page = await openPage();
+  if (page.status !== 200) throw new Error(`Official site answered ${page.status}`);
+  const year = selected(page.html, FIELD.year) ?? "";
+  page = await postback(page, FIELD.taluka, { [FIELD.taluka]: taluka });
+  page = await postback(page, FIELD.village, { [FIELD.village]: village });
+  const zones = new Map<string, Zone>();
+  const seen = new Set<number>([1]);
+  const add = (html: string) => parseZones(html).forEach((z) => zones.set(`${z.zone}|${z.description}`, z));
+  add(page.html);
+  for (let guard = 0; guard < 60; guard++) {
+    const next = pageLinks(page.html).filter((l) => !seen.has(l.page)).sort((a, b) => a.page - b.page)[0];
+    if (!next) break;
+    seen.add(next.page);
+    page = await postback(page, next.target, {}, `Page$${next.page}`);
+    add(page.html);
+  }
+  return { zones: [...zones.values()], year, pages: seen.size };
 }
