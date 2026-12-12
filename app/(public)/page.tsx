@@ -29,6 +29,11 @@ export default async function HomePage() {
   const wa = s.whatsapp ? waLink(s.whatsapp, t.wa.greeting(s.brand_name)) : null;
   const [lead, ...restFeatured] = featured;
 
+  // One rates panel per city, Pune first.
+  const byCity = new Map<string, typeof rates>();
+  for (const r of rates) byCity.set(r.city, [...(byCity.get(r.city) ?? []), r]);
+  const rateCities = [...byCity.entries()].sort(([a], [b]) => Number(b === "Pune") - Number(a === "Pune") || a.localeCompare(b));
+
   return (
     <>
       {/* Hero */}
@@ -107,11 +112,13 @@ export default async function HomePage() {
         )}
       </section>
 
-      <RateExplorer
-        rates={rates}
+      {rateCities.map(([city, cityRates]) => (
+        <RateExplorer
+          key={city}
+        rates={cityRates}
         labels={{
           eyebrow: t.rates.label,
-          title: t.rates.explorerTitle,
+          title: t.rates.explorerTitleIn(city),
           sub: t.rates.explorerSub,
           flat: t.rates.flat,
           land: t.rates.land,
@@ -123,7 +130,7 @@ export default async function HomePage() {
           highest: t.rates.highest,
           median: t.rates.median,
           zones: t.rates.zones,
-          yearText: rates.map((r) => t.rates.year(r.rate_year)),
+          yearText: cityRates.map((r) => t.rates.year(r.rate_year)),
           note: t.rates.note,
           source: t.rates.source,
           none: t.rates.none,
@@ -131,6 +138,7 @@ export default async function HomePage() {
           sample: isDemoMode ? t.rates.sample : undefined,
         }}
       />
+      ))}
 
       {/* Browse by type */}
       <section className="bg-ink py-20 text-white lg:py-28">
