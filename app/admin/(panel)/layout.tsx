@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ExternalLink, LayoutDashboard, LogOut, MessageSquare, Plus, Building, Settings, TrendingUp } from "lucide-react";
+import { ExternalLink, LayoutDashboard, LogOut, Megaphone, MessageSquare, Plus, Radar, Building, Settings, TrendingUp } from "lucide-react";
 import { LogoMark } from "@/components/site/Logo";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSettings } from "@/lib/data";
@@ -16,6 +16,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
     { href: "/admin/properties", label: "Properties", icon: <Building className="h-4 w-4" /> },
     { href: "/admin/enquiries", label: "Enquiries", icon: <MessageSquare className="h-4 w-4" /> },
+    { href: "/admin/posts", label: "Post kit", icon: <Megaphone className="h-4 w-4" /> },
+    { href: "/admin/leads", label: "Leads", icon: <Radar className="h-4 w-4" /> },
     { href: "/admin/rates", label: "Market rates", icon: <TrendingUp className="h-4 w-4" /> },
     { href: "/admin/settings", label: "Site settings", icon: <Settings className="h-4 w-4" /> },
   ];

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { enquirySchema } from "@/lib/validation";
+import { sourceLabel } from "@/lib/channels";
 import { isDemoMode } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { getPublishedBySlug, getPublishedProperties, getSettings } from "@/lib/data";
@@ -40,7 +41,12 @@ export async function POST(req: Request) {
     email: d.email || null,
     message: d.message || null,
   };
-  let { error } = await supabase.from("enquiries").insert({ ...row, is_broker: isBroker });
+  const source = d.source || null;
+  let { error } = await supabase.from("enquiries").insert({ ...row, is_broker: isBroker, source });
+  if (error && /source|schema cache/i.test(error.message)) {
+    // Database not yet updated with the channel column (0004): keep the channel in the message instead.
+    ({ error } = await supabase.from("enquiries").insert({ ...row, is_broker: isBroker, message: source ? `${row.message ?? ""}\n[Came from: ${source}]`.trim() : row.message }));
+  }
   if (error && /is_broker|schema cache/i.test(error.message)) {
     // Database not yet updated with the broker column: keep the information in the message instead.
     ({ error } = await supabase.from("enquiries").insert({ ...row, message: isBroker ? `[Broker / agent] ${row.message ?? ""}`.trim() : row.message }));
@@ -62,6 +68,7 @@ export async function POST(req: Request) {
         ["Name", d.name + (isBroker ? " (broker / agent)" : "")],
         ["Phone", d.phone],
         ["Email", d.email || "—"],
+        ["Came from", sourceLabel(source)],
         ["Message", d.message || "—"],
       ];
       await resend.emails.send({

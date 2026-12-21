@@ -76,3 +76,21 @@ IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and
 - Row Level Security: visitors can read only published listings and can only *create* enquiries; everything else requires the admin login.
 - Spam protection: hidden honeypot field, minimum fill time, and max 5 enquiries per phone number per hour.
 - Photos are stored in a public bucket (needed to show them); private documents should not be uploaded as brochure/floor plan.
+
+## Post kit, channel tracking and lead monitor
+
+- **Admin → Post kit**: ready-made text for WhatsApp, broker groups, Facebook, Instagram, LinkedIn, property portals and a
+  notice board, built from the listing's own details. Each channel has its own link (`?src=facebook`, `?src=99acres`…).
+  Posting is done by hand from your own accounts: portals and Facebook groups do not allow automatic posting.
+- **Enquiries** shows which channel each enquiry came from, with a count per channel at the top and in the CSV.
+- **Admin → Leads**: searches the public web for posts asking for a property like yours and lists the links. Only link,
+  title and snippet are stored; nothing is posted and no names or numbers are collected. Reply and private-message text
+  with tracked links is on the same screen.
+
+One-time setup:
+
+1. Supabase → SQL Editor: run `supabase/migrations/0004_leads.sql`.
+2. Create a web search key at https://api-dashboard.search.brave.com and add it in Vercel → Settings → Environment
+   Variables as `BRAVE_SEARCH_API_KEY`. This enables **Search now** on the Leads screen.
+3. For the daily automatic search (about 9:00 IST), also add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings →
+   API keys → secret key) and make sure `CRON_SECRET` is set. Redeploy after adding variables.

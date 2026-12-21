@@ -4,7 +4,7 @@ import { isDemoMode } from "./env";
 import { createClient } from "./supabase/server";
 import { demoEnquiries, demoProperties, demoRates, demoSettings } from "./demo-data";
 import { mainPrice } from "./format";
-import type { Enquiry, MarketRate, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
+import type { LeadFind, Enquiry, MarketRate, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
 
 const PROPERTY_SELECT = "*, property_images(*)";
 
@@ -159,6 +159,15 @@ export async function adminListEnquiries(): Promise<Enquiry[]> {
   const { data, error } = await supabase.from("enquiries").select("*").order("created_at", { ascending: false }).limit(500);
   if (error) throw new Error(error.message);
   return (data ?? []) as Enquiry[];
+}
+
+/** Posts found by the lead monitor. `missing` is true when migration 0004 has not been run yet. */
+export async function adminListLeads(): Promise<{ leads: LeadFind[]; missing: boolean }> {
+  if (isDemoMode) return { leads: [], missing: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("lead_finds").select("*").order("found_at", { ascending: false }).limit(300);
+  if (error) return { leads: [], missing: true };
+  return { leads: (data ?? []) as LeadFind[], missing: false };
 }
 
 /** `missing` is true when migration 0002 has not been run yet. */

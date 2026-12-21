@@ -2,16 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isDemoMode, MEDIA_BUCKET } from "@/lib/env";
+import { isDemoMode, MEDIA_BUCKET, SITE_URL } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin/auth";
 import { draftSchema, publishGaps } from "@/lib/validation";
 import { slugify } from "@/lib/format";
-import type { EnquiryStatus, Landmark, ListingStatus } from "@/lib/types";
+import type { EnquiryStatus, Landmark, ListingStatus, Property } from "@/lib/types";
 import { fetchVillageZones, listTalukaPlaces } from "@/lib/igr/client";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
 import { englishPlaceName, hasDevanagari } from "@/lib/translit";
+import { defaultQueries, findLeads, MAX_QUERIES, saveFinds } from "@/lib/leads/search";
 
 export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
 
@@ -763,4 +764,52 @@ export async function fetchYavatmalZones(district: string, taluka: string, villa
   if (error) return { error: error.message };
   refresh();
   return { ok: true, zones: rows.length, year };
+}
+
+// ───────── Lead monitor ─────────
+
+const NEEDS_0004 = "Run the 0004 database update first (Supabase → SQL Editor, file supabase/migrations/0004_leads.sql).";
+
+export type LeadStatus = "new" | "reviewed" | "replied" | "ignored";
+
+/** Runs the lead search now with the admin's own session. Same search as the daily job. */
+export async function searchLeadsNow(): Promise<ActionResult & { added?: number; matched?: number; errors?: string[] }> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: settings } = await supabase.from("site_settings").select("*").eq("id", 1).maybeSingle();
+  let queries: string[] = (settings?.lead_queries as string[] | null)?.filter(Boolean) ?? [];
+  if (!queries.length) {
+    const { data: props } = await supabase.from("properties").select("*").eq("is_published", true);
+    queries = defaultQueries((props ?? []) as Property[]);
+  }
+  if (!queries.length) return { error: "No search terms. Add some below, or publish a listing with a locality." };
+  const { finds, errors } = await findLeads(queries, new URL(SITE_URL).hostname);
+  const { added, error } = await saveFinds(supabase, finds);
+  if (error) return { error: /lead_finds|schema cache|does not exist/i.test(error) ? NEEDS_0004 : error };
+  refresh();
+  revalidatePath("/admin/leads");
+  return { ok: true, added, matched: finds.length, errors, message: `${added} new post${added === 1 ? "" : "s"} found${finds.length > added ? ` (${finds.length - added} already listed)` : ""}.` };
+}
+
+export async function saveLeadQueries(text: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const queries = [...new Set(text.split("\n").map((q) => q.trim().slice(0, 150)).filter(Boolean))].slice(0, MAX_QUERIES);
+  const supabase = await createClient();
+  const { error } = await supabase.from("site_settings").update({ lead_queries: queries.length ? queries : null }).eq("id", 1);
+  if (error) return { error: missingColumn(error.message) ? NEEDS_0004 : error.message };
+  revalidatePath("/admin/leads");
+  return { ok: true, message: queries.length ? `${queries.length} search term${queries.length === 1 ? "" : "s"} saved.` : "Cleared: terms are built from your listings." };
+}
+
+export async function setLeadStatus(id: string, status: LeadStatus): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  if (!["new", "reviewed", "replied", "ignored"].includes(status)) return { error: "Invalid status." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("lead_finds").update({ status }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/leads");
+  return { ok: true };
 }

@@ -115,6 +115,8 @@ export interface Enquiry {
   message: string | null;
   status: EnquiryStatus;
   is_broker?: boolean;
+  /** Channel the visitor came from: ?src= tag of a shared link, or "ref:<site>". */
+  source?: string | null;
   created_at: string;
 }
 
@@ -130,6 +132,19 @@ export interface SiteSettings {
   about_hi?: string | null;
   /** Sold / rented listings leave the site after this many days. 0 = keep showing. */
   hide_closed_after_days?: number | null;
+  lead_queries?: string[] | null;
+}
+
+export interface LeadFind {
+  id: string;
+  url: string;
+  title: string | null;
+  snippet: string | null;
+  host: string | null;
+  query: string | null;
+  age: string | null;
+  status: "new" | "reviewed" | "replied" | "ignored";
+  found_at: string;
 }
 
 export interface PropertyFilters {

@@ -6,13 +6,14 @@ import { deleteEnquiry, setEnquiryStatus } from "@/app/admin/actions";
 import type { Enquiry, EnquiryStatus } from "@/lib/types";
 import { whatsappNumber } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/property/ContactButtons";
+import { sourceLabel } from "@/lib/channels";
 
 const TONE: Record<EnquiryStatus, string> = { new: "bg-accent text-white", contacted: "bg-success/15 text-success", closed: "bg-mist text-slate" };
 
 function csv(rows: Enquiry[]) {
-  const head = ["Date", "Property", "Name", "Broker", "Phone", "Email", "Message", "Status"];
+  const head = ["Date", "Property", "Name", "Broker", "Came from", "Phone", "Email", "Message", "Status"];
   const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = rows.map((e) => [new Date(e.created_at).toISOString(), e.property_title ?? "General", e.name, e.is_broker ? "Yes" : "", e.phone, e.email, e.message, e.status].map(esc).join(","));
+  const lines = rows.map((e) => [new Date(e.created_at).toISOString(), e.property_title ?? "General", e.name, e.is_broker ? "Yes" : "", sourceLabel(e.source), e.phone, e.email, e.message, e.status].map(esc).join(","));
   return [head.join(","), ...lines].join("\n");
 }
 
@@ -31,7 +32,20 @@ export function EnquiryList({ enquiries }: { enquiries: Enquiry[] }) {
       router.refresh();
     });
 
+  const byChannel = Object.entries(
+    enquiries.reduce<Record<string, number>>((acc, e) => { const k = sourceLabel(e.source); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+
   return (
+    <div className="space-y-5">
+    {enquiries.length > 0 && (
+      <div className="card p-4">
+        <p className="label">Enquiries by channel</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {byChannel.map(([k, n]) => <span key={k} className="chip">{k}: <b>{n}</b></span>)}
+        </div>
+      </div>
+    )}
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <div className="flex rounded-full bg-mist p-1 text-xs font-medium">
@@ -64,6 +78,7 @@ export function EnquiryList({ enquiries }: { enquiries: Enquiry[] }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{e.name}</span>
                   {e.is_broker && <span className="chip bg-ink text-white">Broker / agent</span>}
+                  {e.source && <span className="chip" title="Channel the visitor came from">via {sourceLabel(e.source)}</span>}
                   <span className={`chip ${TONE[e.status]} capitalize`}>{e.status}</span>
                   <span className="text-xs text-slate">{new Date(e.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>
@@ -102,6 +117,7 @@ export function EnquiryList({ enquiries }: { enquiries: Enquiry[] }) {
           ))}
         </ul>
       )}
+    </div>
     </div>
   );
 }

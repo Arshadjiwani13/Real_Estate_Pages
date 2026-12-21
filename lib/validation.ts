@@ -5,6 +5,7 @@ export const enquirySchema = z.object({
   property_id: z.string().max(64).optional().nullable(),
   property_slug: z.string().max(200).optional().nullable(),
   is_broker: z.union([z.boolean(), z.literal("on")]).optional(),
+  source: z.string().trim().toLowerCase().max(60).regex(/^[a-z0-9][a-z0-9.:-]{0,59}$/).optional().nullable().catch(null),
   name: z.string().trim().min(2, "Please enter your name").max(100),
   phone: z
     .string()

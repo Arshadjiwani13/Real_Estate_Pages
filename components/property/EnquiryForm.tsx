@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
+import { readSource } from "@/components/site/SourceCapture";
 
 export type EnquiryLabels = {
   name: string;
@@ -52,7 +53,7 @@ export function EnquiryForm({
           const res = await fetch("/api/enquiry", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...body, property_id: propertyId ?? null, property_slug: propertySlug ?? null, is_broker: fd.get("is_broker") === "on", started_at: startedAt.current || Date.now() }),
+            body: JSON.stringify({ ...body, property_id: propertyId ?? null, property_slug: propertySlug ?? null, is_broker: fd.get("is_broker") === "on", source: readSource(), started_at: startedAt.current || Date.now() }),
           });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(json.error || labels.error);
