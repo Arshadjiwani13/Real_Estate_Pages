@@ -4,7 +4,7 @@ import { isDemoMode } from "./env";
 import { createClient } from "./supabase/server";
 import { demoEnquiries, demoProperties, demoRates, demoSettings } from "./demo-data";
 import { mainPrice } from "./format";
-import type { LeadFind, Enquiry, MarketRate, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
+import type { LandDoc, LeadFind, Enquiry, MarketRate, Property, PropertyFilters, PropertyPrivate, SiteSettings } from "./types";
 
 const PROPERTY_SELECT = "*, property_images(*)";
 
@@ -181,4 +181,22 @@ export async function adminListRates(): Promise<{ rates: MarketRate[]; missing: 
     .order("locality", { ascending: true });
   if (error) return { rates: [], missing: true };
   return { rates: (data ?? []) as MarketRate[], missing: false };
+}
+
+/** Land records of one property for the admin. `missing` is true when migration 0005 has not been run yet. */
+export async function adminListDocs(propertyId: string): Promise<{ docs: LandDoc[]; missing: boolean }> {
+  if (isDemoMode) return { docs: [], missing: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("property_documents").select("*").eq("property_id", propertyId).order("sort_order");
+  if (error) return { docs: [], missing: true };
+  return { docs: (data ?? []) as LandDoc[], missing: false };
+}
+
+/** Shared land records of a private-link listing. The database returns nothing for public or hidden listings. */
+export async function getSharedDocs(propertyId: string): Promise<Pick<LandDoc, "id" | "kind" | "label" | "mime">[]> {
+  if (isDemoMode) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("property_documents").select("id, kind, label, mime").eq("property_id", propertyId).eq("share", true).order("sort_order");
+  if (error) return [];
+  return data ?? [];
 }

@@ -169,3 +169,15 @@ export interface MarketRate {
   is_visible: boolean;
   display_order: number;
 }
+
+export interface LandDoc {
+  id: string;
+  property_id: string;
+  kind: "7/12" | "8A" | "map" | "other";
+  label: string | null;
+  storage_path: string;
+  mime: string | null;
+  share: boolean;
+  sort_order: number;
+  created_at: string;
+}

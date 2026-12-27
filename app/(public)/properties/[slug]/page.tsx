@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BedDouble, Bath, Check, Download, FileImage, FileText, MapPin, Maximize2, Navigation } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
-import { getPublishedBySlug, getPublishedProperties, getSettings, getVisibleRates } from "@/lib/data";
+import { getPublishedBySlug, getPublishedProperties, getSettings, getSharedDocs, getVisibleRates } from "@/lib/data";
 import { SITE_URL } from "@/lib/env";
 import { seoDescription, seoTitle } from "@/lib/seo";
 import { coverImage, formatArea, formatINR, localized, mainPrice, pricePerSqft, primaryArea, shareLines, sortedImages } from "@/lib/format";
-import { buildFacts, mapEmbed, youtubeEmbed } from "@/lib/facts";
+import { buildFacts, mapEmbed, showsExact, youtubeEmbed } from "@/lib/facts";
+import { directionsUrl, googleEarthUrl, googleMapsUrl } from "@/lib/geo";
 import { AMENITIES, optLabel, subTypeLabel } from "@/lib/options";
 import { Gallery } from "@/components/property/Gallery";
 import { EnquiryForm } from "@/components/property/EnquiryForm";
@@ -45,6 +46,8 @@ export default async function PropertyPage({ params }: Props) {
   const area = primaryArea(p);
   const ppsf = pricePerSqft(p);
   const map = mapEmbed(p);
+  const exact = showsExact(p);
+  const docs = p.is_unlisted ? await getSharedDocs(p.id) : [];
   const video = youtubeEmbed(p.video_url);
   const url = `${SITE_URL}/properties/${p.slug}`;
   const where = [p.locality, p.city].filter(Boolean).join(", ");
@@ -217,7 +220,32 @@ export default async function PropertyPage({ params }: Props) {
                   <iframe src={map} title={t.property.location} className="h-full w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
                 </div>
               )}
-              {!p.show_exact_location && map && <p className="mt-2 text-xs text-slate">{t.property.approxLocation}</p>}
+
+          {docs.length > 0 && (
+            <section className="mt-12">
+              <h2 className="font-display mb-2 text-3xl">{t.property.landRecords}</h2>
+              <p className="mb-5 text-sm text-slate">{t.property.landRecordsNote}</p>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {docs.map((d) => (
+                  <li key={d.id}>
+                    <a href={`/doc/${d.id}`} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm hover:border-ink/40">
+                      <span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0 text-accent" /> <span className="truncate">{d.label || d.kind}</span></span>
+                      <span className="chip shrink-0">{d.kind}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <a href="https://bhulekh.mahabhumi.gov.in/" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-xs underline">{t.property.verify712}</a>
+            </section>
+          )}
+              {!exact && map && <p className="mt-2 text-xs text-slate">{t.property.approxLocation}</p>}
+              {exact && (
+                <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                  <a href={googleMapsUrl(p.latitude!, p.longitude!)} target="_blank" rel="noopener noreferrer" className="btn-outline py-2"><MapPin className="h-4 w-4" /> {t.property.openMaps}</a>
+                  <a href={directionsUrl(p.latitude!, p.longitude!)} target="_blank" rel="noopener noreferrer" className="btn-outline py-2"><Navigation className="h-4 w-4" /> {t.property.directions}</a>
+                  <a href={googleEarthUrl(p.latitude!, p.longitude!)} target="_blank" rel="noopener noreferrer" className="btn-outline py-2"><Maximize2 className="h-4 w-4" /> {t.property.openEarth}</a>
+                </div>
+              )}
               {p.landmarks.length > 0 && (
                 <div className="mt-6">
                   <h3 className="label">{t.property.nearby}</h3>

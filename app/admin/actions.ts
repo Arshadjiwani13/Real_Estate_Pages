@@ -13,6 +13,7 @@ import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
 import { englishPlaceName, hasDevanagari } from "@/lib/translit";
 import { defaultQueries, findLeads, MAX_QUERIES, saveFinds } from "@/lib/leads/search";
+import { parseCoords } from "@/lib/geo";
 
 export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
 
@@ -812,4 +813,74 @@ export async function setLeadStatus(id: string, status: LeadStatus): Promise<Act
   if (error) return { error: error.message };
   revalidatePath("/admin/leads");
   return { ok: true };
+}
+
+// ───────── Land records and location ─────────
+
+const NEEDS_0005 = "Run the 0005 database update first (supabase/migrations/0005_land_records.sql).";
+const DOC_KINDS = ["7/12", "8A", "map", "other"];
+
+export async function addLandDocs(propertyId: string, kind: string, items: { path: string; mime: string; label: string }[]): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  if (!DOC_KINDS.includes(kind)) return { error: "Invalid document type." };
+  const supabase = await createClient();
+  const { data: existing } = await supabase.from("property_documents").select("sort_order").eq("property_id", propertyId);
+  const startAt = Math.max(-1, ...(existing ?? []).map((x) => x.sort_order)) + 1;
+  const rows = items
+    .filter((it) => it.path.startsWith(`${propertyId}/`))
+    .map((it, k) => ({ property_id: propertyId, kind, label: it.label.slice(0, 120) || null, storage_path: it.path, mime: it.mime.slice(0, 80), sort_order: startAt + k }));
+  const { error } = await supabase.from("property_documents").insert(rows);
+  if (error) return { error: /property_documents|schema cache|does not exist/i.test(error.message) ? NEEDS_0005 : error.message };
+  revalidatePath(`/admin/properties/${propertyId}`);
+  refresh();
+  return { ok: true };
+}
+
+export async function setLandDocShare(id: string, share: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("property_documents").update({ share }).eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteLandDoc(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { data: doc } = await supabase.from("property_documents").select("storage_path").eq("id", id).maybeSingle();
+  if (!doc) return { error: "Document not found." };
+  await supabase.storage.from("property-docs").remove([doc.storage_path]);
+  const { error } = await supabase.from("property_documents").delete().eq("id", id);
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true };
+}
+
+/** Opens a short Google Maps link (maps.app.goo.gl) on the server and reads the coordinates from where it leads. */
+export async function resolveMapLink(url: string): Promise<{ lat?: number; lng?: number; error?: string }> {
+  await requireAdmin();
+  let u: URL;
+  try { u = new URL(url); } catch { return { error: "Not a link." }; }
+  if (u.protocol !== "https:" || !/^(maps\.app\.goo\.gl|goo\.gl)$/i.test(u.hostname)) return { error: "Only Google Maps short links can be opened here." };
+  let next = u.toString();
+  for (let hop = 0; hop < 5; hop++) {
+    const res = await fetch(next, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(10000) }).catch(() => null);
+    const loc = res?.headers.get("location");
+    if (!loc) {
+      // Some short links answer with the full page; look for coordinates in it.
+      const html = res ? (await res.text()).slice(0, 300000) : "";
+      const c = parseCoords(html.match(/https:\/\/www\.google\.[^"'\s]*\/maps\/[^"'\s]+/)?.[0] ?? "") ?? parseCoords(html.match(/@-?\d+\.\d+,-?\d+\.\d+/)?.[0] ?? "");
+      return c ? c : { error: "No location found in that link. Copy the coordinates from Google Maps instead." };
+    }
+    const target = new URL(loc, next);
+    const c = parseCoords(target.toString());
+    if (c) return c;
+    if (!/(^|\.)google\.[a-z.]+$|(^|\.)goo\.gl$/i.test(target.hostname)) return { error: "That link does not lead to Google Maps." };
+    next = target.toString();
+  }
+  return { error: "No location found in that link." };
 }

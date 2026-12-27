@@ -94,3 +94,13 @@ One-time setup:
    Variables as `BRAVE_SEARCH_API_KEY`. This enables **Search now** on the Leads screen.
 3. For the daily automatic search (about 9:00 IST), also add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings →
    API keys → secret key) and make sure `CRON_SECRET` is set. Redeploy after adding variables.
+
+## Land records (7/12) and exact plot location
+
+- Run `supabase/migrations/0005_land_records.sql` once. It creates a **private** storage bucket for land records.
+- On a property's edit page, **Land records** takes PDFs or photos of the 7/12, 8A or maps. Each can be marked
+  "Shown" or "Admin only". Shown records appear only on the property's **private link**, never on a public listing;
+  each file opens through a link valid for two minutes.
+- **Exact location**: paste a Google Maps or Google Earth link (or coordinates), or press "I am at the plot" while
+  standing on it. Private-link pages always show the exact pin on a satellite map with Google Maps, Directions and
+  Google Earth buttons; public pages show it only when "Show exact address and map pin publicly" is ticked.

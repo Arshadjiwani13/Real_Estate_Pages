@@ -65,9 +65,13 @@ export function youtubeEmbed(url: string | null | undefined): string | null {
   return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : null;
 }
 
+/** True when the exact pin may be shown: always on a private link, on a public page only if the owner ticked it. */
+export const showsExact = (p: Property) => p.latitude != null && p.longitude != null && (p.show_exact_location || !!p.is_unlisted);
+
 export function mapEmbed(p: Property): string | null {
-  if (p.show_exact_location && p.latitude != null && p.longitude != null) {
-    return `https://maps.google.com/maps?q=${p.latitude},${p.longitude}&z=16&output=embed`;
+  if (showsExact(p)) {
+    const land = p.category === "plot" || p.category === "agricultural";
+    return `https://maps.google.com/maps?q=${p.latitude},${p.longitude}&t=${land ? "k" : "m"}&z=${land ? 17 : 16}&output=embed`;
   }
   const area = [p.locality, p.city].filter(Boolean).join(", ");
   if (!area) return null;

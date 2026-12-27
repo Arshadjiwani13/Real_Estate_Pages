@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { CheckCircle2, Loader2, Plus, Save, X } from "lucide-react";
 import { saveProperty } from "@/app/admin/actions";
+import { LocationPicker } from "./LocationPicker";
 import type { Category, DealType, Landmark, Property, PropertyPrivate } from "@/lib/types";
 import {
   AMENITIES,
@@ -344,17 +345,10 @@ export function PropertyForm({ property, priv }: { property?: Property; priv?: P
         <Field label="Pincode">
           <input name="pincode" defaultValue={p?.pincode ?? ""} inputMode="numeric" maxLength={6} className="input" />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Latitude">
-            <Num name="latitude" value={p?.latitude} />
-          </Field>
-          <Field label="Longitude">
-            <Num name="longitude" value={p?.longitude} />
-          </Field>
-        </div>
+        <LocationPicker lat={p?.latitude} lng={p?.longitude} />
         <div className="sm:col-span-2">
           <Check name="show_exact_location" label="Show exact address and map pin publicly (otherwise only locality + approximate map)" checked={p?.show_exact_location} />
-          <p className="mt-1 text-[11px] text-slate">Tip: in Google Maps, right-click the property and click the coordinates to copy latitude, longitude.</p>
+          <p className="mt-1 text-[11px] text-slate">Tip: in Google Maps, long-press (phone) or right-click (computer) on the plot, then copy the coordinates and paste them above.</p>
         </div>
         <div className="sm:col-span-2">
           <span className="label">Nearby landmarks</span>

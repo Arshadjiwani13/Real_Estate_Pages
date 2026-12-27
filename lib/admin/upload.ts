@@ -64,3 +64,15 @@ export function extFor(blob: Blob, fallbackName: string) {
   if (blob.type === "application/pdf") return "pdf";
   return (fallbackName.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
+
+export const DOCS_BUCKET = "property-docs";
+
+/** Uploads to the private documents bucket. Returns the storage path (there is no public link). */
+export async function uploadDoc(propertyId: string, body: Blob, ext: string) {
+  const supabase = createClient();
+  const rand = crypto.getRandomValues(new Uint32Array(2)).join("");
+  const path = `${propertyId}/${Date.now()}-${rand}.${ext}`;
+  const { error } = await supabase.storage.from(DOCS_BUCKET).upload(path, body, { contentType: body.type || undefined, upsert: false });
+  if (error) throw new Error(/bucket not found/i.test(error.message) ? "One-time setup needed: run supabase/migrations/0005_land_records.sql." : error.message);
+  return path;
+}

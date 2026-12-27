@@ -71,7 +71,7 @@ export function MediaManager({ propertyId, images }: { propertyId: string; image
       >
         <Upload className="h-5 w-5 text-accent" />
         <span className="font-medium">{busy ?? "Drop photos or click to upload"}</span>
-        <span className="text-[11px] text-slate">JPG/PNG/WebP · auto-resized · first photo becomes the cover</span>
+        <span className="text-[11px] text-slate">JPG/PNG/WebP/HEIC · auto-resized · first photo becomes the cover</span>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
       </div>
       {err && <p className="mt-3 text-sm text-danger">{err}</p>}
