@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Star, Trash2, Upload } from "lucide-react";
 import { addImages, deleteImage, reorderImages, setCover } from "@/app/admin/actions";
-import { compressImage, extFor, uploadToStorage } from "@/lib/admin/upload";
+import { compressImage, extFor, isPhotoFile, uploadToStorage } from "@/lib/admin/upload";
 import type { PropertyImage } from "@/lib/types";
 
 export function MediaManager({ propertyId, images }: { propertyId: string; images: PropertyImage[] }) {
@@ -17,13 +17,13 @@ export function MediaManager({ propertyId, images }: { propertyId: string; image
   const sorted = [...images].sort((a, b) => a.sort_order - b.sort_order);
 
   async function upload(files: FileList | File[]) {
-    const list = Array.from(files).filter((f) => f.type.startsWith("image/")).slice(0, 30);
+    const list = Array.from(files).filter(isPhotoFile).slice(0, 30);
     if (!list.length) return;
     setErr(null);
     const done: { url: string; path: string }[] = [];
     try {
       for (let k = 0; k < list.length; k++) {
-        setBusy(`Uploading ${k + 1} of ${list.length}…`);
+        setBusy(`Preparing and uploading ${k + 1} of ${list.length}…`);
         if (list[k].size > 25 * 1024 * 1024) throw new Error(`${list[k].name} is larger than 25 MB`);
         const blob = await compressImage(list[k]);
         done.push(await uploadToStorage(propertyId, blob, extFor(blob, list[k].name)));
@@ -72,7 +72,7 @@ export function MediaManager({ propertyId, images }: { propertyId: string; image
         <Upload className="h-5 w-5 text-accent" />
         <span className="font-medium">{busy ?? "Drop photos or click to upload"}</span>
         <span className="text-[11px] text-slate">JPG/PNG/WebP · auto-resized · first photo becomes the cover</span>
-        <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+        <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
       </div>
       {err && <p className="mt-3 text-sm text-danger">{err}</p>}
       {sorted.length > 0 && (
