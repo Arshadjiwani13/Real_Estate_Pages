@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Loader2, MessageCircle, Radar, Save } from "lucide-react";
-import { saveLeadQueries, searchLeadsNow, setLeadStatus, type LeadStatus } from "@/app/admin/actions";
+import { keepLead, saveLeadQueries, searchLeadsNow, setLeadStatus, type LeadStatus } from "@/app/admin/actions";
 import type { LeadFind } from "@/lib/types";
 import { CopyBox } from "./CopyBox";
 
@@ -19,6 +19,8 @@ export function LeadMonitor({ leads, queries, suggested, replies, configured, mi
   const [openId, setOpenId] = useState<string | null>(null);
   const [propId, setPropId] = useState(replies[0]?.id ?? "");
   const [phone, setPhone] = useState("");
+  const [live, setLive] = useState<{ url: string; title: string; snippet: string; host: string; query: string; age: string | null }[] | null>(null);
+  const [kept, setKept] = useState<Set<string>>(new Set());
   const list = useMemo(() => leads.filter((l) => filter === "all" || l.status === filter), [leads, filter]);
   const rep = replies.find((r) => r.id === propId) ?? replies[0];
 
@@ -47,11 +49,11 @@ export function LeadMonitor({ leads, queries, suggested, replies, configured, mi
           <div>
             <h2 className="font-semibold">Search terms</h2>
             <p className="mt-0.5 max-w-2xl text-xs text-slate">
-              One per line, up to 10. Searched every day at about 9:00 IST, and whenever you press Search now. Results from the last month are kept when they read like someone
-              asking for a property (requirement, wanted, looking for…). {queries.length ? "" : "These are suggestions built from your listings; save them or edit them."}
+              One per line, up to 10. Press Search now to look at posts from the last month that read like someone asking for a property (requirement, wanted,
+              looking for…). Results are shown, not saved; press Keep on the ones you want to follow up. {queries.length ? "" : "These are suggestions built from your listings; save them or edit them."}
             </p>
           </div>
-          <button type="button" disabled={pending} onClick={() => run(searchLeadsNow)} className="btn-primary">
+          <button type="button" disabled={pending} onClick={() => start(async () => { setMsg(null); const r = await searchLeadsNow(); if (r.error) return setMsg({ error: r.error }); setLive(r.finds ?? []); setMsg({ ok: r.message, notes: r.errors?.length ? r.errors : undefined }); })} className="btn-primary">
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />} Search now
           </button>
         </div>
@@ -61,6 +63,38 @@ export function LeadMonitor({ leads, queries, suggested, replies, configured, mi
         {msg?.error && <p className="text-sm text-danger">{msg.error}</p>}
         {msg?.notes && <ul className="list-disc pl-5 text-xs text-slate">{msg.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </section>
+
+      {live && (
+        <section className="card overflow-hidden">
+          <div className="border-b border-line p-4">
+            <h2 className="font-semibold">Results of this search ({live.length})</h2>
+            <p className="text-xs text-slate">Not saved. They disappear when you leave this page.</p>
+          </div>
+          {live.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate">No posts asking for a property were found this time.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {live.map((f) => (
+                <li key={f.url} className="space-y-1 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 font-medium hover:underline">{f.title || f.url} <ExternalLink className="inline h-3.5 w-3.5 text-slate" /></a>
+                    <button
+                      type="button"
+                      disabled={pending || kept.has(f.url)}
+                      onClick={() => start(async () => { const r = await keepLead(f); if (r.error) setMsg({ error: r.error }); else { setKept((s) => new Set(s).add(f.url)); router.refresh(); } })}
+                      className="btn-outline py-1 text-xs"
+                    >
+                      {kept.has(f.url) ? "Kept" : "Keep"}
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate">{f.host}{f.age ? ` · posted ${f.age}` : ""} · search: {f.query}</p>
+                  {f.snippet && <p className="text-sm text-ink/80">{f.snippet}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {rep && (
         <section className="card space-y-4 p-5">
@@ -103,7 +137,7 @@ export function LeadMonitor({ leads, queries, suggested, replies, configured, mi
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
-          <h2 className="font-semibold">Posts found</h2>
+          <h2 className="font-semibold">Kept posts</h2>
           <div className="flex rounded-full bg-mist p-1 text-xs font-medium">
             {(["new", "reviewed", "replied", "ignored", "all"] as const).map((f) => (
               <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1.5 capitalize ${filter === f ? "bg-white shadow-sm" : "text-slate"}`}>
@@ -113,7 +147,7 @@ export function LeadMonitor({ leads, queries, suggested, replies, configured, mi
           </div>
         </div>
         {list.length === 0 ? (
-          <p className="p-10 text-center text-sm text-slate">{leads.length ? "Nothing here." : "No posts found yet. Run a search, or wait for the daily run."}</p>
+          <p className="p-10 text-center text-sm text-slate">{leads.length ? "Nothing here." : "No kept posts yet. Run a search and press Keep on posts worth following up."}</p>
         ) : (
           <ul className={`divide-y divide-line ${pending ? "opacity-60" : ""}`}>
             {list.map((l) => (

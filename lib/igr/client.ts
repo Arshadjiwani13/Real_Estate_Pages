@@ -79,7 +79,7 @@ export async function postback(page: Page, target: string, set: Record<string, s
   return { html: await res.text(), cookie: mergeCookies(page.cookie, res), status: res.status, url: page.url };
 }
 
-export type Zone = { zone: string; description: string; land: number | null; flat: number | null; unit: string };
+export type Zone = { zone: string; description: string; land: number | null; flat: number | null; office?: number | null; shop?: number | null; unit: string };
 
 const cellText = (s: string) => decode(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 const money = (s: string) => {
@@ -99,6 +99,8 @@ export function parseZones(html: string): Zone[] {
   const iLand = head.indexOf("खुली जमीन");
   const iFlat = head.indexOf("निवासी सदनिका");
   const iZone = head.indexOf("उपविभाग");
+  const iOffice = head.findIndex((h) => h.includes("ऑफ"));
+  const iShop = head.findIndex((h) => h.includes("दुकान"));
   const iUnit = head.length - 1;
   const out: Zone[] = [];
   for (const r of rows) {
@@ -108,7 +110,7 @@ export function parseZones(html: string): Zone[] {
     const flat = money(r[iFlat] ?? "");
     if (!label || (land == null && flat == null)) continue;
     const cut = label.indexOf("-");
-    out.push({ zone: cut > 0 ? label.slice(0, cut).trim() : label, description: cut > 0 ? label.slice(cut + 1).trim() : "", land, flat, unit: r[iUnit] ?? "" });
+    out.push({ zone: cut > 0 ? label.slice(0, cut).trim() : label, description: cut > 0 ? label.slice(cut + 1).trim() : "", land, flat, office: iOffice >= 0 ? money(r[iOffice] ?? "") : null, shop: iShop >= 0 ? money(r[iShop] ?? "") : null, unit: r[iUnit] ?? "" });
   }
   return out;
 }

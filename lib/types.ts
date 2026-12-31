@@ -164,6 +164,8 @@ export interface MarketRate {
   locality: string;
   flat_rate_sqft: number | null;
   land_rate_sqft: number | null;
+  office_rate_sqft?: number | null;
+  shop_rate_sqft?: number | null;
   rate_year: string;
   zone_ref?: string | null;
   is_visible: boolean;

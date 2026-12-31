@@ -6,6 +6,8 @@ export type RateSummary = {
   zones: number;
   flat_rate_sqft: number | null;
   land_rate_sqft: number | null;
+  office_rate_sqft: number | null;
+  shop_rate_sqft: number | null;
   flatRange: [number, number] | null;
   landRange: [number, number] | null;
 };
@@ -27,10 +29,14 @@ export function summarise(zones: Zone[], match?: string): RateSummary {
   const used = zones.filter((z) => z.unit.includes("मीटर") && z.flat != null && (!re || re.test(z.description)));
   const flats = used.map((z) => z.flat!) ;
   const lands = used.filter((z) => z.land != null).map((z) => z.land!);
+  const offices = used.filter((z) => z.office != null).map((z) => z.office!);
+  const shops = used.filter((z) => z.shop != null).map((z) => z.shop!);
   return {
     zones: used.length,
     flat_rate_sqft: flats.length ? sqft(median(flats)) : null,
     land_rate_sqft: lands.length ? sqft(median(lands)) : null,
+    office_rate_sqft: offices.length ? sqft(median(offices)) : null,
+    shop_rate_sqft: shops.length ? sqft(median(shops)) : null,
     flatRange: flats.length ? [sqft(Math.min(...flats)), sqft(Math.max(...flats))] : null,
     landRange: lands.length ? [sqft(Math.min(...lands)), sqft(Math.max(...lands))] : null,
   };

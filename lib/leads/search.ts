@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Property } from "@/lib/types";
 
 const BRAVE_URL = "https://api.search.brave.com/res/v1/web/search";
@@ -63,10 +62,3 @@ export async function findLeads(queries: string[], ownHost?: string): Promise<{ 
 }
 
 const strip = (s: string) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
-
-/** Saves new finds; links already seen are left as they are. Returns how many were new. */
-export async function saveFinds(supabase: SupabaseClient, finds: LeadFind[]) {
-  if (!finds.length) return { added: 0, error: null as string | null };
-  const { data, error } = await supabase.from("lead_finds").upsert(finds, { onConflict: "url", ignoreDuplicates: true }).select("id");
-  return { added: data?.length ?? 0, error: error?.message ?? null };
-}

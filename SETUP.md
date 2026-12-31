@@ -83,8 +83,8 @@ IGR Maharashtra e-ASR page for about 50 Pune and Pimpri-Chinchwad localities and
   notice board, built from the listing's own details. Each channel has its own link (`?src=facebook`, `?src=99acres`…).
   Posting is done by hand from your own accounts: portals and Facebook groups do not allow automatic posting.
 - **Enquiries** shows which channel each enquiry came from, with a count per channel at the top and in the CSV.
-- **Admin → Leads**: searches the public web for posts asking for a property like yours and lists the links. Only link,
-  title and snippet are stored; nothing is posted and no names or numbers are collected. Reply and private-message text
+- **Admin → Leads**: searches the public web for posts asking for a property like yours and lists the links. Results are
+  shown, not stored, except posts you keep (link and title); nothing is posted and no names or numbers are collected. Reply and private-message text
   with tracked links is on the same screen.
 
 One-time setup:
@@ -92,8 +92,8 @@ One-time setup:
 1. Supabase → SQL Editor: run `supabase/migrations/0004_leads.sql`.
 2. Create a web search key at https://api-dashboard.search.brave.com and add it in Vercel → Settings → Environment
    Variables as `BRAVE_SEARCH_API_KEY`. This enables **Search now** on the Leads screen.
-3. For the daily automatic search (about 9:00 IST), also add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings →
-   API keys → secret key) and make sure `CRON_SECRET` is set. Redeploy after adding variables.
+3. Redeploy after adding the variable. Search results are shown live and not stored; only posts you press **Keep** on
+   are saved (link and title).
 
 ## Land records (7/12) and exact plot location
 
@@ -104,3 +104,14 @@ One-time setup:
 - **Exact location**: paste a Google Maps or Google Earth link (or coordinates), or press "I am at the plot" while
   standing on it. Private-link pages always show the exact pin on a satellite map with Google Maps, Directions and
   Google Earth buttons; public pages show it only when "Show exact address and map pin publicly" is ticked.
+
+## Commercial search (Admin → Commercial search)
+
+- Pick a Pune locality (the same list as the Ready Reckoner fetch) and press **Run search**: 8 web searches look for
+  offices and shops for sale and rent. Price and area are read from the search results; list pages, co-working seats
+  and unclear results are left out. Nothing from the search is stored.
+- Four charts (offices / shops × sale / rent) of ₹ per sq ft: median, average, lowest, highest, outliers in red (left
+  out of the figures), and the Ready Reckoner office / shop rate as a dashed line.
+- Sample size rules: 30+ listings Reliable; 10–29 Indicative; 5–9 Low sample (no average); under 5 listings only.
+- **Add a listing by hand** for listings from WhatsApp, brokers or Facebook; these are saved and included.
+- One-time: run `supabase/migrations/0006_commercial.sql`, then **Fetch Pune rates** again to load office / shop rates.

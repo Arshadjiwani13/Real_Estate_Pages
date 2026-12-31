@@ -14,8 +14,8 @@ export default async function LeadsPage() {
     <div>
       <h1 className="font-display text-3xl">Leads</h1>
       <p className="mb-6 max-w-3xl text-sm text-slate">
-        Public web posts from people asking for a property like yours. Only the link, title and snippet are kept: no names or numbers are collected, and nothing is
-        posted. Open a post, decide whether to respond, and reply from your own account. Posts inside Facebook groups and WhatsApp groups are not visible to search, so
+        Public web posts from people asking for a property like yours. Search results are shown, not saved; only posts you press Keep on are saved (link and title). No names or numbers are
+        collected, and nothing is posted. Open a post, decide whether to respond, and reply from your own account. Posts inside Facebook groups and WhatsApp groups are not visible to search, so
         keep an eye on those yourself.
       </p>
       <LeadMonitor leads={leads} missing={missing} queries={s.lead_queries ?? []} suggested={defaultQueries(live)} replies={replies} configured={searchConfigured()} />

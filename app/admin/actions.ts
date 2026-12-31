@@ -7,13 +7,16 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin/auth";
 import { draftSchema, publishGaps } from "@/lib/validation";
 import { slugify } from "@/lib/format";
-import type { EnquiryStatus, Landmark, ListingStatus, Property } from "@/lib/types";
+import type { EnquiryStatus, Landmark, ListingStatus, MarketRate, Property } from "@/lib/types";
 import { fetchVillageZones, listTalukaPlaces } from "@/lib/igr/client";
 import { IGR_LOCALITIES } from "@/lib/igr/localities";
 import { summarise, summaryNote, yearLabel } from "@/lib/igr/summary";
 import { englishPlaceName, hasDevanagari } from "@/lib/translit";
-import { defaultQueries, findLeads, MAX_QUERIES, saveFinds } from "@/lib/leads/search";
+import { defaultQueries, findLeads, MAX_QUERIES, type LeadFind as LeadFindResult } from "@/lib/leads/search";
 import { parseCoords } from "@/lib/geo";
+import { searchCommercial } from "@/lib/commercial/search";
+import { siteOf, type Listing } from "@/lib/commercial/parse";
+import { groupStats, type GroupStats } from "@/lib/commercial/stats";
 
 export type ActionResult = { ok?: boolean; error?: string; id?: string; message?: string };
 
@@ -637,12 +640,17 @@ async function saveOfficialRate(o: { district: string; taluka: string; village: 
     zone_ref: summaryNote(summary),
     updated_at: new Date().toISOString(),
   };
+  const commercial = { office_rate_sqft: summary.office_rate_sqft, shop_rate_sqft: summary.shop_rate_sqft };
   const supabase = await createClient();
   const { data: existing, error: readErr } = await supabase.from("market_rates").select("id").ilike("city", o.city).ilike("locality", o.locality).limit(1);
   if (readErr) return { error: missingColumn(readErr.message) ? NEEDS_0003 : readErr.message };
-  const { error } = existing?.length
-    ? await supabase.from("market_rates").update(row).eq("id", existing[0].id)
-    : await supabase.from("market_rates").insert({ ...row, city: o.city, locality: o.locality, is_visible: true, display_order: 0 });
+  const write = (r: Record<string, unknown>) =>
+    existing?.length
+      ? supabase.from("market_rates").update(r).eq("id", existing[0].id)
+      : supabase.from("market_rates").insert({ ...r, city: o.city, locality: o.locality, is_visible: true, display_order: 0 });
+  let { error } = await write({ ...row, ...commercial });
+  // Before migration 0006 the office / shop columns do not exist: save the rest.
+  if (error && /office_rate_sqft|shop_rate_sqft|schema cache/i.test(error.message)) ({ error } = await write(row));
   if (error) return { error: error.message };
   refresh();
   return { ok: true, flat: summary.flat_rate_sqft, land: summary.land_rate_sqft, zones: summary.zones, year };
@@ -774,7 +782,8 @@ const NEEDS_0004 = "Run the 0004 database update first (Supabase → SQL Editor,
 export type LeadStatus = "new" | "reviewed" | "replied" | "ignored";
 
 /** Runs the lead search now with the admin's own session. Same search as the daily job. */
-export async function searchLeadsNow(): Promise<ActionResult & { added?: number; matched?: number; errors?: string[] }> {
+/** Runs the lead search and returns the posts found. They are shown, not stored: only posts the admin keeps are saved. */
+export async function searchLeadsNow(): Promise<ActionResult & { finds?: LeadFindResult[]; errors?: string[] }> {
   await requireAdmin();
   if (isDemoMode) return DEMO_ERR;
   const supabase = await createClient();
@@ -786,11 +795,21 @@ export async function searchLeadsNow(): Promise<ActionResult & { added?: number;
   }
   if (!queries.length) return { error: "No search terms. Add some below, or publish a listing with a locality." };
   const { finds, errors } = await findLeads(queries, new URL(SITE_URL).hostname);
-  const { added, error } = await saveFinds(supabase, finds);
-  if (error) return { error: /lead_finds|schema cache|does not exist/i.test(error) ? NEEDS_0004 : error };
-  refresh();
+  return { ok: true, finds, errors, message: `${finds.length} post${finds.length === 1 ? "" : "s"} found. Keep the ones you want to follow up.` };
+}
+
+/** Saves one post the admin chose to follow up: link, title, site and search term only. */
+export async function keepLead(f: { url: string; title: string; host: string; query: string; age: string | null }): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  if (!/^https?:\/\/\S+$/i.test(f.url)) return { error: "Invalid link." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("lead_finds")
+    .upsert({ url: f.url.slice(0, 2000), title: f.title.slice(0, 300), host: f.host.slice(0, 200), query: f.query.slice(0, 150), age: f.age?.slice(0, 60) ?? null, snippet: null }, { onConflict: "url", ignoreDuplicates: true });
+  if (error) return { error: /lead_finds|schema cache|does not exist/i.test(error.message) ? NEEDS_0004 : error.message };
   revalidatePath("/admin/leads");
-  return { ok: true, added, matched: finds.length, errors, message: `${added} new post${added === 1 ? "" : "s"} found${finds.length > added ? ` (${finds.length - added} already listed)` : ""}.` };
+  return { ok: true };
 }
 
 export async function saveLeadQueries(text: string): Promise<ActionResult> {
@@ -883,4 +902,100 @@ export async function resolveMapLink(url: string): Promise<{ lat?: number; lng?:
     next = target.toString();
   }
   return { error: "No location found in that link." };
+}
+
+// ───────── Commercial search ─────────
+
+const NEEDS_0006 = "Run the 0006 database update first (supabase/migrations/0006_commercial.sql).";
+
+export type CommercialGroupKey = "office-sale" | "office-rent" | "shop-sale" | "shop-rent";
+export type CommercialResult = ActionResult & {
+  locality?: string;
+  groups?: Record<CommercialGroupKey, GroupStats>;
+  benchmark?: { office: number | null; shop: number | null; year: string | null };
+  rejected?: Record<string, number>;
+  results?: number;
+  searched?: number;
+  manual?: number;
+  errors?: string[];
+};
+
+/** Searches the web for one locality's offices and shops, adds the admin's own entries, and returns the analysis. Nothing found is stored. */
+export async function runCommercialSearch(locality: string): Promise<CommercialResult> {
+  await requireAdmin();
+  if (!IGR_LOCALITIES.some((l) => l.name === locality)) return { error: "Choose a locality from the list." };
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const [found, manualRes, rateRes] = await Promise.all([
+    searchCommercial(locality),
+    supabase.from("commercial_listings").select("*").eq("locality", locality),
+    supabase.from("market_rates").select("*").ilike("city", "Pune").ilike("locality", locality).limit(1),
+  ]);
+  const manual: Listing[] = (manualRes.data ?? []).map((m) => ({
+    url: m.url ?? "",
+    site: m.url ? siteOf(m.url) || "added by you" : "added by you",
+    title: m.note || `${m.kind === "office" ? "Office" : "Shop"} added by you`,
+    kind: m.kind,
+    deal: m.deal,
+    price: Number(m.price),
+    areaSqft: Number(m.area_sqft),
+    basis: m.area_basis,
+    rate: Math.round((Number(m.price) / Number(m.area_sqft)) * 100) / 100,
+    age: null,
+    manual: true,
+  }));
+  const all = [...found.listings, ...manual];
+  const pick = (kind: string, deal: string) => groupStats(all.filter((l) => l.kind === kind && l.deal === deal));
+  const rate = rateRes.data?.[0] as MarketRate | undefined;
+  return {
+    ok: true,
+    locality,
+    groups: { "office-sale": pick("office", "sale"), "office-rent": pick("office", "rent"), "shop-sale": pick("shop", "sale"), "shop-rent": pick("shop", "rent") },
+    benchmark: { office: rate?.office_rate_sqft ?? null, shop: rate?.shop_rate_sqft ?? null, year: rate?.rate_year ?? null },
+    rejected: found.rejected,
+    results: found.results,
+    searched: found.searched,
+    manual: manual.length,
+    errors: [...found.errors, ...(manualRes.error && !/commercial_listings|schema cache|does not exist/i.test(manualRes.error.message) ? [manualRes.error.message] : [])],
+  };
+}
+
+export async function addCommercialListing(input: { locality: string; kind: string; deal: string; price: number; area: number; basis: string; url: string; note: string }): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  if (!IGR_LOCALITIES.some((l) => l.name === input.locality)) return { error: "Choose a locality from the list." };
+  if (!["office", "shop"].includes(input.kind) || !["sale", "rent"].includes(input.deal)) return { error: "Choose type and sale / rent." };
+  if (!(input.price > 0) || !(input.area > 0)) return { error: "Enter price and area." };
+  const url = input.url.trim();
+  if (url && !/^https?:\/\/\S+$/i.test(url)) return { error: "The link must start with http:// or https://" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("commercial_listings").insert({
+    locality: input.locality,
+    kind: input.kind,
+    deal: input.deal,
+    price: input.price,
+    area_sqft: input.area,
+    area_basis: ["carpet", "built-up", "super built-up"].includes(input.basis) ? input.basis : null,
+    url: url || null,
+    note: input.note.trim().slice(0, 300) || null,
+  });
+  if (error) return { error: /commercial_listings|schema cache|does not exist/i.test(error.message) ? NEEDS_0006 : error.message };
+  return { ok: true };
+}
+
+export async function listCommercialListings(locality: string): Promise<{ rows: { id: string; kind: string; deal: string; price: number; area_sqft: number; url: string | null; note: string | null }[]; error?: string }> {
+  await requireAdmin();
+  if (isDemoMode) return { rows: [] };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("commercial_listings").select("id, kind, deal, price, area_sqft, url, note").eq("locality", locality).order("created_at", { ascending: false });
+  if (error) return { rows: [], error: /commercial_listings|schema cache|does not exist/i.test(error.message) ? NEEDS_0006 : error.message };
+  return { rows: data ?? [] };
+}
+
+export async function deleteCommercialListing(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (isDemoMode) return DEMO_ERR;
+  const supabase = await createClient();
+  const { error } = await supabase.from("commercial_listings").delete().eq("id", id);
+  return error ? { error: error.message } : { ok: true };
 }
