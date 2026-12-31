@@ -153,9 +153,9 @@ export function CommercialSearch({ localities, configured }: { localities: strin
           </select>
         </label>
         <button type="button" onClick={run} disabled={pending || !locality} className="btn-primary">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} {pending ? "Searching (about 15 seconds)…" : "Run search"}
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} {pending ? "Searching (about 25 seconds)…" : "Run search"}
         </button>
-        <p className="w-full text-xs text-slate">Each run makes 8 web searches (free plan: about 2,000 a month). Results are read and shown, not saved.</p>
+        <p className="w-full text-xs text-slate">Each run makes 16 web searches (free plan: about 2,000 a month, so about 120 runs). Results are read and shown, not saved.</p>
       </div>
 
       {res?.error && <p className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{res.error}</p>}

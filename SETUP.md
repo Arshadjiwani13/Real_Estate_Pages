@@ -107,7 +107,7 @@ One-time setup:
 
 ## Commercial search (Admin → Commercial search)
 
-- Pick a Pune locality (the same list as the Ready Reckoner fetch) and press **Run search**: 8 web searches look for
+- Pick a Pune locality (the same list as the Ready Reckoner fetch) and press **Run search**: 16 web searches (general, plus 99acres and MagicBricks) look for
   offices and shops for sale and rent. Price and area are read from the search results; list pages, co-working seats
   and unclear results are left out. Nothing from the search is stored.
 - Four charts (offices / shops × sale / rent) of ₹ per sq ft: median, average, lowest, highest, outliers in red (left

@@ -3,18 +3,16 @@ import { parseResult, type Listing } from "./parse";
 
 const BRAVE_URL = "https://api.search.brave.com/res/v1/web/search";
 
-/** Search terms for one locality: offices and shops, for sale and for rent, worded the way listings are titled. */
+/**
+ * Search terms for one locality: offices and shops, for sale and for rent, worded the way listings are titled.
+ * General searches (two result pages each) plus searches limited to the two portals with the most commercial listings.
+ */
 export function commercialQueries(locality: string) {
   const at = `${locality} Pune`;
+  const asks = [`office space for rent in ${at} sq ft`, `office for sale in ${at} sq ft price`, `shop for rent in ${at} sq ft`, `shop for sale in ${at} sq ft price`];
   return [
-    { q: `office space for rent in ${at} sq ft`, offset: 0 },
-    { q: `office space for rent in ${at} sq ft`, offset: 1 },
-    { q: `office for sale in ${at} sq ft price`, offset: 0 },
-    { q: `office for sale in ${at} sq ft price`, offset: 1 },
-    { q: `shop for rent in ${at} sq ft`, offset: 0 },
-    { q: `shop for rent in ${at} sq ft`, offset: 1 },
-    { q: `shop for sale in ${at} sq ft price`, offset: 0 },
-    { q: `shop for sale in ${at} sq ft price`, offset: 1 },
+    ...asks.flatMap((q) => [{ q, offset: 0 }, { q, offset: 1 }]),
+    ...asks.flatMap((q) => ["99acres.com", "magicbricks.com"].map((site) => ({ q: `site:${site} ${q}`, offset: 0 }))),
   ];
 }
 
