@@ -53,8 +53,10 @@ export async function searchCommercial(locality: string): Promise<SearchOutcome>
         out.results++;
         const snippet = strip([r.description ?? "", ...(r.extra_snippets ?? [])].join(" "));
         const title = strip(r.title ?? "");
-        // The locality must be named, so listings from other areas do not creep in.
-        if (!new RegExp(locality.split(/[\s(]/)[0], "i").test(`${title} ${snippet} ${r.url}`)) {
+        // The locality must be named in the title or the link, so listings from other areas
+        // (often mentioned in a snippet as "near Baner") do not creep in.
+        const word = locality.split(/[\s(]/)[0];
+        if (!new RegExp(word, "i").test(title) && !new RegExp(word.replace(/\s+/g, "-"), "i").test(r.url)) {
           out.rejected["other locality"] = (out.rejected["other locality"] ?? 0) + 1;
           continue;
         }

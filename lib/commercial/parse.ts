@@ -44,6 +44,10 @@ const LISTING_URL: Record<string, RegExp> = {
 
 /** Words that mark a page as a list or search page, not one property. */
 const LIST_PAGE = /\b(\d[\d,+]*\+?\s*(commercial\s+)?(properties|listings|offices|shops|results))\b|\bproperties?\s+for\s+(sale|rent)\s+in\b(?!.*\b\d[\d,.]*\s*(sq|sqft|sq\.?\s*ft))/i;
+/** Multi-listing or project pages: "124 available", "from ₹21,500", "Offices for rent in…", "Price, Brochure, Floor Plan". */
+const MANY = /\b\d[\d,]*\s+(available|listings?|options)\b|\bfrom\s+(₹|rs\.?|inr)|\b(spaces|offices|shops|showrooms|properties)\s+(for|on)\s+(rent|sale|lease)\b|\b(brochure|floor\s*plans?|reviews|price\s*list|new\s+projects?|upcoming\s+projects?)\b/i;
+/** Titles about homes or land rather than offices and shops. */
+const RESIDENTIAL = /\b(flat|apartment|\d\s*bhk|villa|bungalow|row\s*house|plot|land|pg|hostel)\b/i;
 const COWORKING = /\b(co-?working|per\s+seat|seats?\b|desk|hot\s*desk|managed\s+office\s+seat|cabin\s+for\s+\d+\s+people)\b/i;
 
 export function siteOf(url: string) {
@@ -109,7 +113,8 @@ export function parseResult(r: { url: string; title: string; snippet: string; ag
   if (!site) return reject("bad link");
   const pattern = Object.entries(LISTING_URL).find(([host]) => site === host || site.endsWith(`.${host}`))?.[1];
   if (pattern && !pattern.test(r.url)) return reject("list or search page");
-  if (LIST_PAGE.test(r.title)) return reject("list or search page");
+  if (LIST_PAGE.test(r.title) || MANY.test(r.title)) return reject("list or search page");
+  if (RESIDENTIAL.test(r.title) && !readKind(r.title)) return reject("not an office or shop");
   if (COWORKING.test(text)) return reject("co-working / per seat");
   const kind = readKind(text);
   if (!kind) return reject("not an office or shop");
