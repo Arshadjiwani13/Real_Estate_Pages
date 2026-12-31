@@ -48,6 +48,8 @@ const LIST_PAGE = /\b(\d[\d,+]*\+?\s*(commercial\s+)?(properties|listings|office
 const MANY = /\b\d[\d,]*\s+(available|listings?|options)\b|\bfrom\s+(₹|rs\.?|inr)|\b(spaces|offices|shops|showrooms|properties)\s+(for|on)\s+(rent|sale|lease)\b|\b(brochure|floor\s*plans?|reviews|price\s*list|new\s+projects?|upcoming\s+projects?)\b/i;
 /** Titles about homes or land rather than offices and shops. */
 const RESIDENTIAL = /\b(flat|apartment|\d\s*bhk|villa|bungalow|row\s*house|plot|land|pg|hostel)\b/i;
+/** News sites report deals (often whole buildings), not listings. */
+const NEWS = /(^|\.)(hindustantimes|economictimes|indiatimes|timesofindia|moneycontrol|livemint|business-standard|thehindu|financialexpress|ndtv|indianexpress|punemirror|realty\.economictimes|news18|zeebiz)\.(com|in|co\.in)$/i;
 const COWORKING = /\b(co-?working|per\s+seat|seats?\b|desk|hot\s*desk|managed\s+office\s+seat|cabin\s+for\s+\d+\s+people)\b/i;
 
 export function siteOf(url: string) {
@@ -111,6 +113,7 @@ export function parseResult(r: { url: string; title: string; snippet: string; ag
   const text = `${r.title} — ${r.snippet}`;
   const reject = (reason: string) => ({ rejected: { url: r.url, reason } });
   if (!site) return reject("bad link");
+  if (NEWS.test(site)) return reject("news article");
   const pattern = Object.entries(LISTING_URL).find(([host]) => site === host || site.endsWith(`.${host}`))?.[1];
   if (pattern && !pattern.test(r.url)) return reject("list or search page");
   if (LIST_PAGE.test(r.title) || MANY.test(r.title)) return reject("list or search page");
